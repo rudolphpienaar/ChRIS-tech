@@ -16,7 +16,7 @@ While that study established the *clinical* validity of the pipeline, it treated
 ## Document Format Convention
 
 * **Abstract (`sections/00_abstract.adoc`):** Written in full scientific narrative prose.
-* **Introduction (`sections/01_introduction.adoc`), Background (`sections/02_background.adoc`), Methods (`sections/03_methods.adoc`), Discussion (`sections/04_discussion.adoc`), and Conclusion (`sections/05_conclusion.adoc`):** Written in **structured outline form**—each paragraph begins with a concise **Paragraph Concept** statement followed by bulleted arguments, formal equations, empirical metrics, and `\cite{...}` BibTeX references (`chris-tech.bib`, 99 entries).
+* **Introduction (`sections/01_introduction.adoc`), Background (`sections/02_background.adoc`), Methods (`sections/03_methods.adoc`), Discussion (`sections/04_discussion.adoc`), and Conclusion (`sections/05_conclusion.adoc`):** Written in **telegraphic outline form** with a **Section Editorial Overview** (`What this section is`, `Why it exists`, `How it does it`, `Storyboard fit`) at the top of each section, followed by concise `Paragraph N — <concept>:` bullets containing the exact claims, equations, empirical metrics, and `\cite{...}` BibTeX references (`chris-tech.bib`, 99 entries). See [`PAPER_METHODOLOGY.md`](PAPER_METHODOLOGY.md) for the rationale and authoring workflow behind this approach.
 
 ## Repository Structure
 
@@ -26,6 +26,7 @@ ChRIS-tech/
 ├── chris-tech.bib                  # BibTeX bibliography (99 references)
 ├── storyboard.adoc                 # AsciiDoc Storyboard & Summary Narrative Arc
 ├── STORYBOARD.md                   # Markdown mirror of the Storyboard
+├── PAPER_METHODOLOGY.md            # Rationale & workflow: Storyboard + Editorial Overviews + Telegraphic Outlines
 ├── sections/                       # Modular paper sections
 │   ├── 00_abstract.adoc            # Full scientific narrative abstract
 │   ├── 01_introduction.adoc        # Outline + literature study + RQ1-RQ4
