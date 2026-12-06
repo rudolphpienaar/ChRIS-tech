@@ -3,60 +3,60 @@
 [NOTE]
 ====
 * **Editorial Overview — Section 3 (Methods and Systems Architecture):**
-** **What this section is:** Full architectural specification of the two-plane system (`CUBE` compute substrate + `mise` operational control plane), multi-tenant berth isolation (`pangea`, `titan`, `store`), and empirical latency/reliability telemetry from the $N=198$ clinical deployment.
-** **Why it exists:** Demonstrates *how* `ChRIS` and `mise` are engineered as a single coherent machine (`Figures 2–4`) that satisfies both clinical PACS real-time budgets ($< 60\text{ s}$) and hospital information-security requirements.
-** **How it does it:** Walks top-to-bottom from the operator surfaces (`chell`, `ARGUS`) through the `mise` bastion (`porter`, `calypso`, `berth-launcher`, `brasa`, `fond`, `salsa`, `cumin`) across the `HTTPS / Collection+JSON` network line into `CUBE` and its seven backing services, reconciles the `mise` diagrams against shipped `berths.adoc` code, and reports stage-by-stage timing across $N=198$ clinical studies (`Table 2`).
-** **Storyboard fit:** **Act III (The Machine: `CUBE` + `mise` Control Plane)** — shows the engineering artifact that solves Act I's translation gap and Act II's governance stalemate, feeding directly into the governance/validity synthesis in **Act IV (Section 4)**.
+** **What this section is:** Architectural specification of `CUBE` + `mise`, multi-tenant berth isolation (`pangea`, `titan`, `store`), and $N=198$ clinical telemetry.
+** **Why it exists:** Shows how `ChRIS` and `mise` form a single machine (`Figures 2–4`) meeting $< 60\text{ s}$ PACS latency and hospital security rules.
+** **How it does it:** Traces surfaces (`chell`, `ARGUS`) $\to$ bastion (`porter`, `calypso`, `brasa`) $\to$ `CUBE` + 7 services, reconciles diagrams with `berths.adoc`, and reports `Table 2`.
+** **Storyboard fit:** **Act III (The Machine: `CUBE` + `mise`)** — presents the engineering artifact; hands off to **Act IV** (Section 4).
 ====
 
 === System Overview: `ChRIS` and `mise` as a Two-Plane Machine (`Figure 2`)
 
 * **Paragraph 1 — Top-to-bottom architecture across the `Collection+JSON` boundary (`Figure 2`):**
-** Follows the classic separation of control plane and data/compute plane (\cite{rfc7426, parnas1972criteria, evans2003ddd, fowler2002service}):
-** **Operator surfaces (top):** `chell` (interactive terminal shell) and `ARGUS` (browser war-room UI) speak the typed `menu` wire protocol (state + verbs), drawing on the lineage of UNIX, Plan 9 namespaces, Acme, Emacs, and PowerShell object pipelines (\cite{ritchie1974unix, pike1993plan9, pike1994acme, stallman1981emacs, snover2002monad}).
-** **The `mise` bastion (middle):** `porter` authenticates users (JWT / OIDC) and routes WebSocket streams to a per-user `calypso` session supervisor holding `chell (pty)` and `brasa` (the command engine dispatching through `fond` to `salsa` + `cumin` against `CUBE`) (\cite{mise2026source}).
-** **The network line (`HTTPS, Collection+JSON`):** Separates the operator bastion from `CUBE` (\cite{cube2026source}) and its execution engine (`pfcon`).
+** Enforces strict separation between control plane and compute/data plane (\cite{rfc7426, parnas1972criteria, evans2003ddd, fowler2002service}).
+** **Operator surfaces (top):** `chell` (terminal) and `ARGUS` (web UI) speak `menu` wire protocol, inspired by UNIX/Plan 9/Acme/Emacs/Monad (\cite{ritchie1974unix, pike1993plan9, pike1994acme, stallman1981emacs, snover2002monad}).
+** **The `mise` bastion (middle):** `porter` authenticates and routes WebSockets to `calypso` holding `chell` and `brasa` $\to$ `fond` $\to$ `salsa` + `cumin` (\cite{mise2026source}).
+** **The network line (`HTTPS, Collection+JSON`):** Cleanly separates the `mise` bastion from `CUBE` (\cite{cube2026source}) and `pfcon`.
 
 image::figs/chris-as-a-machine.png[ChRIS as a machine: the mise bastion and CUBE across the HTTPS Collection+JSON boundary,width=98%]
 
 === Below the Line: `CUBE` and What It Stands On (`Figure 3`)
 
 * **Paragraph 2 — `CUBE` and its seven runtime dependencies (`Figure 3`):**
-** **State & messaging:** `PostgreSQL` (relational metadata for feeds, plugin instances, users, pipelines) + `DragonflyDB` (in-memory broker replacing RabbitMQ) + `Celery` workers (walk the DAG and dispatch ready nodes).
-** **Compute & storage:** `pfcon` (absorbs the legacy `pman` scheduler; stages input directories, runs OCI plugin containers on Docker/Podman/Kubernetes with GPU passthrough, collects outputs) + `Swift` / `MinIO` (content-addressed object store for all DICOMs, PNGs, and heatmaps).
-** **Hospital PACS edge:** `Orthanc` (DICOM store) + `oxidicom` (fast Rust `C-STORE` listener) / `pfdcm` (DICOM query/retrieve gateway).
-** **Automated provisioning (`stratus`):** Provisions the entire 7-service stack via typed cluster manifests (`cluster plan`, `cluster build`, `cluster verify`).
+** **State & messaging:** `PostgreSQL` (feeds, plugin instances, users, pipelines) + `DragonflyDB` (in-memory queue replacing RabbitMQ) + `Celery` DAG workers.
+** **Compute & storage:** `pfcon` (absorbs legacy `pman`; stages files, runs GPU containers, collects outputs) + `Swift` / `MinIO` object storage.
+** **Hospital PACS edge:** `Orthanc` (DICOM store) + `oxidicom` (Rust `C-STORE` receiver) / `pfdcm` (DICOM query/retrieve bridge).
+** **Automated provisioning (`stratus`):** Declaratively builds and verifies the 7-service stack (`cluster plan`, `cluster build`, `cluster verify`).
 
 image::figs/cube-and-what-it-stands-on.png[CUBE and what it stands on: the seven runtime services below the Collection+JSON line,width=98%]
 
 === Above the Line: The `mise` Operational Control Plane (`brasa`, `fond`, `salsa`, `cumin`)
 
 * **Paragraph 3 — Bridging declarative hypermedia (`CUBE`) and procedural operator intent (`mise`):**
-** While `CUBE` exposes pure `Collection+JSON` resources (\cite{amundsen2011collection, pienaar2025ias}), operators think in procedural verbs (`run`, `upload`, `download`, `feed create`) on a virtual filesystem (`/feeds`, `/PIPELINES`, `/SERVICES/PACS`) backed by materialized view caches (\cite{blakeley1986materialized}) and CQRS read/write separation (\cite{young2010cqrs, fowler2011cqrs}).
-** `brasa` translates each operator command into a deterministic sequence of hypermedia transitions (orchestrated sagas \cite{garciamolina1987sagas, megargel2021orchestration, newman2021microservices, richardson2018microservices}) via `fond` (action layer), `salsa` (workflow orchestration), and `cumin` (low-level `Collection+JSON` HTTP transport).
-** Eliminates brittle client-side shell scripts while keeping `CUBE` completely free of client-specific workflow state (\cite{lehman1980programs, kruchten2012technical, brooks1987nosilver, ford2021evolutionary}).
+** Operators invoke procedural verbs (`run`, `upload`, `download`) on `/feeds` and `/PIPELINES` via materialized caches (\cite{blakeley1986materialized}) and CQRS (\cite{young2010cqrs, fowler2011cqrs}).
+** `brasa` compiles each verb into hypermedia sagas (\cite{garciamolina1987sagas, megargel2021orchestration, newman2021microservices, richardson2018microservices}) via `fond`, `salsa`, and `cumin` against `CUBE` (\cite{amundsen2011collection, pienaar2025ias}).
+** Eliminates fragile ad-hoc client scripts and prevents backend monolith bloat (\cite{lehman1980programs, kruchten2012technical, brooks1987nosilver, ford2021evolutionary}).
 
 === Multi-Tenant Session Isolation (`porter`, `calypso`, `berth-launcher`) and Diagram Reconciliation (`Figure 4`)
 
 * **Paragraph 4 — Reconciling earlier `mise` diagrams against shipped `berths.adoc` code:**
-** Reviewing `mise`'s existing architecture diagrams (`docs/images/*.png` and `README.md` ASCII art) against the shipped berth implementation (`porter 0.14.0`, `berths.adoc`) identified three architectural evolutions documented in `Figure 4`:
-*** *`pman` merged into `pfcon`:* `pfcon` now both stages data and schedules containers (`pman` was retired in 2025-09).
-*** *Per-person berths with `/anchors` and `/outgoing`:* Rather than one container per cohort with `~/project/incoming`, `berth-launcher` spawns one `mise-berth` container **per user** mounting `/home/<user>` (read-write), `/anchors` (`MISE_BERTH_ANCHORS`, read-only cohort/reference data), and `/outgoing` (`MISE_BERTH_OUTGOING`, read-write handoff drop-box).
-*** *Host-shell gating (`shell` tier vs. `tasks` tier):* The `!` escape to a bash shell is governed by `--host-control=shell` (scoped inside the user's `mise-berth` container on `LauncherHost`, and stripped altogether on multi-tenant `ProcessHost`), while `tasks` gates cloud-spending jobs (`stratus`).
+** Audit of `mise` figures (`docs/images/*.png`) and `README.md` ASCII art against `berths.adoc` (`porter 0.14.0`) resolved three evolutions (`Figure 4`):
+*** *`pman` merged into `pfcon`:* `pfcon` handles both staging and container scheduling (`pman` retired 2025-09).
+*** *Per-person berths:* `berth-launcher` spawns one `mise-berth` container per user mounting `/home/<user>` (rw), `/anchors` (ro), and `/outgoing` (rw).
+*** *Host-shell tier:* `!` bash escape uses `--host-control=shell` inside `mise-berth` (stripped on `ProcessHost`); `tasks` gates `stratus` cloud jobs.
 
 * **Paragraph 5 — Three production bastion topologies (`pangea`, `titan`, and Oracle `store` VM) (`Figure 4`):**
-** **`pangea` (Hospital multi-tenant `ProcessHost`):** `porter.service` runs with `PORTER_BERTHS` unset; spawns per-user `calypso` OS processes; `sessionEnv_build()` strips `CALYPSO_HOST_CONTROL` so `!<cmd>` is disabled (`HOST_CONTROL_DISABLED`); fronts hospital `CUBE` on `ekanite.tch.harvard.edu`.
-** **`titan` (Hospital container `LauncherHost`):** `porter.service` (`PORTER_BERTHS=launcher`) calls `berth-launcher.service` over `/run/berth-launcher/launcher.sock`; spawns one isolated `mise-berth:latest` container per user with `--host-control=shell` so `!<cmd>` runs safely inside the container alongside `/anchors` and `/outgoing`.
-** **Oracle `store` VM (Public cloud `LauncherHost`):** Deployed via `stratus` Compose (`porter` + `berth-launcher` containers); spawns per-user `mise-berth:latest` containers fronting `https://cube.chrisproject.org/api/v1/`.
+** **`pangea` (Hospital `ProcessHost`):** `PORTER_BERTHS` unset; per-user `calypso` processes; `sessionEnv_build()` strips `CALYPSO_HOST_CONTROL` (`!<cmd>` disabled); fronts `ekanite`.
+** **`titan` (Hospital systemd `LauncherHost`):** `PORTER_BERTHS=launcher`; `berth-launcher.service` spawns per-user `mise-berth:latest` containers with `--host-control=shell`, `/anchors`, and `/outgoing`.
+** **Oracle `store` VM (Cloud Compose `LauncherHost`):** `stratus` Compose stack (`porter` + `berth-launcher`); spawns per-user `mise-berth:latest` containers fronting `cube.chrisproject.org`.
 
 image::figs/berths-and-hosts.png[Session isolation and host control across pangea, titan, and Oracle store VM,width=98%]
 
 === Prospective Clinical Validation Telemetry ($N = 198$ Studies) (`Table 2`)
 
 * **Paragraph 6 — Empirical latency, accuracy, and reliability across Shadow ($N=84$) and Clinical ($N=114$) phases (`Table 2`):**
-** **End-to-end latency:** Mean $42.4 \pm 3.9\text{ s}$ from technologist PACS push to QA DICOM receipt in Synapse PACS—well inside the $< 60\text{ s}$ clinical workflow budget (\cite{tsai2025clinical}).
-** **Accuracy vs. board-certified pediatric radiologist:** Femur $\text{CCC} = 0.999$, Tibia $\text{CCC} = 0.998$, Total Leg $\text{CCC} = 0.999$ (\cite{lin1989concordance}), LLD MAD $= 0.30\text{ cm}$ (shadow) and $0.20\text{ cm}$ (clinical), Spearman $r = 0.946$–$0.996$ ($p < 0.001$).
-** **Clinical adoption & reliability:** $88.6\%$ ($101/114$) technologist acceptance rate in routine clinical workflow; $100\%$ DAG completion rate across all 198 studies with zero PHI leaks.
+** **End-to-end latency:** Mean $42.4 \pm 3.9\text{ s}$ PACS round-trip, comfortably within the $< 60\text{ s}$ technologist QA budget (\cite{tsai2025clinical}).
+** **Radiologist concordance:** Femur $\text{CCC} = 0.999$, Tibia $\text{CCC} = 0.998$, Total Leg $\text{CCC} = 0.999$ (\cite{lin1989concordance}); clinical LLD MAD $= 0.20\text{ cm}$.
+** **Adoption & reliability:** $88.6\%$ ($101/114$) technologist acceptance in live PACS; $100\%$ DAG completion across 198 studies; zero PHI leaks.
 
 .Empirical stage-by-stage execution latency and accuracy metrics for the 6-node ChRIS LLD DAG at Boston Children's Hospital ($N = 198$ total studies: $N = 84$ Shadow Phase, $N = 114$ Clinical Phase) \cite{tsai2025clinical}.
 [cols="2,2,2,3",options="header"]

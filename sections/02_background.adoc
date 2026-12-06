@@ -3,22 +3,22 @@
 [NOTE]
 ====
 * **Editorial Overview — Section 2 (Background):**
-** **What this section is:** Formal contrast between generative LLMs and deterministic predictive imaging CNNs, anatomy of the 6-node clinical LLD DAG, and ground description of `CUBE`'s hypermedia (`Collection+JSON` / HATEOAS) backend.
-** **Why it exists:** Gives the reader (and hospital AI governance reviewers) the rigorous technical and mathematical vocabulary needed to see why generative-LLM risk controls fail on predictive pixel pipelines—and how `ChRIS` makes that separation visible at the container boundary.
-** **How it does it:** Contrasts autoregressive text generation against fixed-weight spatial convolution (`Table 1` and `Figure 1A`), walks through the 6-node LLD DAG showing where 100% of DICOM text PHI is stripped (`Figure 1B`), and briefly introduces `CUBE`'s HATEOAS resource model (\cite{fielding2000rest, amundsen2011collection, pienaar2025ias}).
-** **Storyboard fit:** **Act II (The Category Error & The Clinical DAG)** — resolves the governance confusion raised in Act I and sets up the full systems architecture (`CUBE` + `mise`) in **Act III (Section 3)**.
+** **What this section is:** Mathematical contrast of genAI LLMs vs. predictive CNNs, 6-node LLD DAG anatomy, and `CUBE` HATEOAS ground description.
+** **Why it exists:** Gives reviewers the mathematical and systems vocabulary showing why genAI risk checklists fail on pixel DAGs.
+** **How it does it:** Contrasts token sampling vs. pixel convolution (`Table 1`, `Figure 1A`), traces the 6-node DAG (`Figure 1B`), and summarizes `CUBE` (\cite{fielding2000rest, amundsen2011collection, pienaar2025ias}).
+** **Storyboard fit:** **Act II (The Category Error & The Clinical DAG)** — resolves Act I's governance confusion; sets up **Act III** (Section 3).
 ====
 
 === Predictive Medical Imaging AI vs. Generative LLMs: Resolving the Governance Category Error
 
 * **Paragraph 1 — Why hospital AI governance defaults to generative-LLM assumptions:**
-** Hospital AI governance boards grew up around cloud-hosted text LLMs (2023–2025), where unstructured clinical notes containing PHI are sent to external APIs and sampled stochastically (\cite{thirunavukarasu2023large, lee2023benefits, song2025nondeterminism, pienaar2026agentslie}).
-** When a radiology team submits a local 100 MB U-Net CNN (\cite{ronneberger2015unet, tsai2021landmark}) for governance review, it is evaluated with the same LLM questionnaire—stalling deployment for months over non-existent risks.
+** Hospital governance boards grew up around cloud text LLMs processing unstructured clinical notes containing PHI (\cite{thirunavukarasu2023large, lee2023benefits, song2025nondeterminism, pienaar2026agentslie}).
+** Local 100 MB U-Net CNNs (\cite{ronneberger2015unet, tsai2021landmark}) get routed through the same genAI questionnaire, stalling deployment for months.
 
 * **Paragraph 2 — Mathematical contrast: stochastic text generation vs. deterministic spatial convolution (`Table 1` & `Figure 1A`):**
-** **Generative text LLM:** Autoregressive conditional distribution $P_\Phi(w_t \mid w_1, \dots, w_{t-1})$ over a discrete text vocabulary $\mathcal{V}$; susceptible to stochastic hallucination, prompt injection, and training-text memorization across $10^9$–$10^{12}$ weights (\cite{carlini2021extracting, carlini2023quantifying, searle1980minds}).
-** **Predictive imaging CNN (`pl-lld_inference`):** Deterministic function $\mathbf{z} = g_\theta(\mathbf{x})$ mapping a 2D grayscale pixel matrix $\mathbf{x} \in \mathbb{R}^{512 \times 512}$ to an 8-channel anatomical landmark heatmap $\mathbf{z} \in [0,1]^{8 \times 512 \times 512}$ via fixed $3 \times 3$ spatial convolution kernels (\cite{ronneberger2015unet, tsai2021landmark}).
-** **Why "PHI in model weights" is meaningless here:** No text tokenizer or string embedding exists; 100% of DICOM text tags are stripped before inference; frozen weights $\theta$ (`chmod 0444`) encode only generic bone-edge detectors (femoral head, tibial plafond).
+** **Generative text LLM:** Autoregressive sampling $P_\Phi(w_t \mid w_{<t})$ over vocabulary $\mathcal{V}$; prone to hallucination, prompt injection, and text memorization in $10^9$–$10^{12}$ weights (\cite{carlini2021extracting, carlini2023quantifying, searle1980minds}).
+** **Predictive imaging CNN (`pl-lld_inference`):** Deterministic map $\mathbf{z} = g_\theta(\mathbf{x})$ from pixel matrix $\mathbf{x} \in \mathbb{R}^{512 \times 512}$ to 8-channel landmark heatmaps $\mathbf{z} \in [0,1]^{8 \times 512 \times 512}$ (\cite{ronneberger2015unet, tsai2021landmark}).
+** **Why "PHI in weights" is meaningless:** Zero text vocabulary; 100% of DICOM text tags stripped pre-inference; frozen weights $\theta$ (`0444`) encode $3 \times 3$ bone-edge filters.
 
 .Architectural and mathematical contrast between Generative LLMs (what "one-size-fits-all" governance assumes) and Deterministic Predictive Imaging CNNs (the deployed ChRIS LLD pipeline).
 [cols="2,3,3",options="header"]
@@ -55,21 +55,22 @@ image::figs/governance-and-lld-dag.png[Governance mismatch and the ChRIS LLD DAG
 === Anatomy of the Clinical LLD Pipeline (`Figure 1B`)
 
 * **Paragraph 3 — Opening the black box of Tsai & Pienaar (2025) (`Fig. 1` & `Fig. 2` of the clinical paper):**
-** Clinical workflow follows the 3-stage Bizzo et al. (\cite{bizzo2023addressing}) integration pattern (technologist acquisition $\to$ automated ChRIS inference $\to$ radiologist verification in Synapse PACS).
-** Under the hood, ChRIS executes a 6-node containerized Directed Acyclic Graph (DAG) (\cite{pienaar2015chris, pienaar2017chips, zhang2026bridging}):
-*** **Node 1 (`pl-pacsretrieve`):** Queries PACS (`C-FIND` / `C-MOVE`) via `pfdcm`/`Orthanc` for study `AccessionNumber`.
-*** **Node 2 (`pl-med2img`) — The Mechanical PHI Airlock:** Converts pixel matrix to raw `PNG` (`image.png`, stripped of 100% of DICOM text tags) and writes metadata to a separate file (`meta.json`).
-*** **Node 3 (`pl-lld_inference`):** Reads *only* `image.png` (never `meta.json`); runs frozen U-Net weights $\theta$ on local GPU (`~7.5 s`) to emit 8 landmark heatmaps (\cite{tsai2021landmark, tsai2025clinical}).
-*** **Node 4 (`pl-lld_ch2heat`):** Combines heatmaps into a visual QA overlay.
-*** **Node 5 (`pl-MeasureLLD`):** Computes Euclidean pixel distances, applies DICOM `PixelSpacing` $(s_x, s_y)$, and renders tabular measurements onto `qa_image.png`.
-*** **Node 6 (`pl-img2dicom` + `oxidicom`/`pfdcm`):** Re-encapsulates `qa_image.png` into a new Derived Secondary Capture DICOM (`SeriesNumber = 1099`) using the original study tags and pushes to PACS via `C-STORE`.
+** Follows 3-stage Bizzo et al. (\cite{bizzo2023addressing}) pattern: technologist acquisition $\to$ automated ChRIS inference $\to$ PACS verification.
+** Executes a 6-node containerized DAG on ChRIS (\cite{pienaar2015chris, pienaar2017chips, zhang2026bridging}):
+*** **Node 1 (`pl-pacsretrieve`):** Pulls study from PACS (`C-FIND` / `C-MOVE`) via `pfdcm`/`Orthanc`.
+*** **Node 2 (`pl-med2img`) — Mechanical PHI Airlock:** Writes pure pixel `image.png` (100% of DICOM text tags stripped) and separate `meta.json`.
+*** **Node 3 (`pl-lld_inference`):** Mounts *only* `image.png`; runs frozen U-Net weights $\theta$ on GPU (`~7.5 s`) producing 8 heatmaps (\cite{tsai2021landmark, tsai2025clinical}).
+*** **Node 4 (`pl-lld_ch2heat`):** Merges landmark probability channels into visual heatmap overlay.
+*** **Node 5 (`pl-MeasureLLD`):** Applies `PixelSpacing` $(s_x, s_y)$ to compute femur/tibia/total lengths and renders `qa_image.png`.
+*** **Node 6 (`pl-img2dicom` + `oxidicom`/`pfdcm`):** Re-wraps `qa_image.png` as Derived Secondary Capture (`Series 1099`) and pushes via `C-STORE`.
 
 * **Paragraph 4 — How DAG decomposition turns governance claims into inspectable invariants:**
-** Instead of trusting a monolithic vendor executable, hospital compliance can inspect the input/output filesystem tree of each container node (`Figure 1B`) (\cite{parnas1972criteria, freire2008provenance, moreau2013provdm}).
-** Proves mechanically that Node 3 (`pl-lld_inference`) never receives text PHI, never modifies its frozen weights, and runs inside a network-isolated container (`--network=none`).
+** Container I/O trees (`Figure 1B`) make module boundaries inspectable (\cite{parnas1972criteria, freire2008provenance, moreau2013provdm}) without trusting vendor black boxes.
+** Mechanically proves Node 3 (`pl-lld_inference`) never sees text PHI, never alters weights, and runs with `--network=none`.
 
 === Ground Description of `CUBE`: Hypermedia-Driven (`HATEOAS`) Compute Substrate
 
 * **Paragraph 5 — `CUBE` as a pure Level-3 REST (`Collection+JSON` / HATEOAS) state machine:**
-** `CUBE` (\cite{cube2026source}) exposes feeds, plugin instances (`plinst`), files, and pipelines through a strict `Collection+JSON` (`application/vnd.collection+json`) hypermedia API (\cite{fielding2000rest, amundsen2011collection, fowler2010rmm, rfc8288, rfc9110, rfc9111, balis2012hypermedia}).
-** While empirical studies show most public REST APIs violate hypermedia constraints or suffer client-side usability friction (\cite{bulthoff2014restful, rodriguez2016rest, neumann2021rest, bogner2023restful, coblenz2023rest}), we treat `CUBE`'s hypermedia design here as a foundational ground description (analyzed in depth in our Intent-Action Service work \cite{pienaar2025ias}): `CUBE` remains small, stateless, and durable because it models *domain resources and DAG state transitions*, while leaving procedural multi-step orchestration to the client control plane (`mise` \cite{mise2026source}).
+** `CUBE` (\cite{cube2026source}) exposes feeds, plugin instances, files, and pipelines via `Collection+JSON` hypermedia (\cite{fielding2000rest, amundsen2011collection, fowler2010rmm, rfc8288, rfc9110, rfc9111, balis2012hypermedia}).
+** Public REST APIs rarely achieve true hypermedia and often burden clients (\cite{bulthoff2014restful, rodriguez2016rest, neumann2021rest, bogner2023restful, coblenz2023rest}).
+** Ground description here (see IAS paper \cite{pienaar2025ias}): `CUBE` models domain resources + DAG state; `mise` (\cite{mise2026source}) handles procedural orchestration.

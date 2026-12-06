@@ -3,23 +3,23 @@
 [NOTE]
 ====
 * **Editorial Overview — Section 4 (Discussion):**
-** **What this section is:** Synthesis of architectural lessons across `RQ1`–`RQ4`, a practical hospital governance scorecard separating predictive DAGs from generative LLMs (`Table 3`), architectural comparison against commercial/research platforms, and threats to validity.
-** **Why it exists:** Translates our specific Boston Children's Hospital implementation into generalizable principles for hospital AI governance boards, medical physics teams, and clinical systems architects.
-** **How it does it:** Maps each generative-era governance objection to its mechanical resolution in the `ChRIS` + `mise` architecture (`Table 3`), explains why separating `CUBE` (`Collection+JSON`) from `mise` (`porter`/`calypso`/`brasa`) avoided both monolith bloat and scripting fragility, and evaluates internal/external/construct validity (\cite{runeson2009guidelines}).
-** **Storyboard fit:** **Act IV (Resolving the Governance & Integration Impasse)** — answers the central tension of the paper and sets up the actionable blueprint in **Act V (Section 5)**.
+** **What this section is:** Synthesis of `RQ1`–`RQ4`, hospital AI governance scorecard (`Table 3`), platform comparison, and validity analysis.
+** **Why it exists:** Translates Boston Children's Hospital lessons into generalizable rules for AI governance boards and clinical architects.
+** **How it does it:** Maps genAI governance objections to mechanical proofs (`Table 3`), contrasts two-plane design against alternatives, and checks validity (\cite{runeson2009guidelines}).
+** **Storyboard fit:** **Act IV (Resolving the Governance Impasse)** — resolves central tension; sets up **Act V** blueprint (Section 5).
 ====
 
 === Reforming Hospital AI Governance: From Generative Checklists to Architectural Proof (`RQ1`, `Table 3`)
 
 * **Paragraph 1 — Why "one-size-fits-all" governance fails predictive medical imaging AI:**
-** Applying generative-LLM questionnaires to local pixel CNNs conflates fundamentally different mathematical and systems threat models (\cite{bedoya2022governance, sendak2020translation, price2019privacy, char2020identifying}).
-** Stalls low-risk, high-benefit diagnostic measurement tools while forcing engineers to answer nonsensical questions (e.g., *"How do you prevent PHI from leaking into LLM weights?"*).
+** Applying genAI questionnaires to local pixel CNNs conflates distinct mathematical and systems threat models (\cite{bedoya2022governance, sendak2020translation, price2019privacy, char2020identifying}).
+** Delays low-risk measurement tools over non-existent risks ("PHI memorized in LLM weights").
 
 * **Paragraph 2 — How `ChRIS` + `mise` turns governance policy into inspectable architecture (`Table 3`):**
-** **Objection 1 ("PHI in model weights"):** Refuted mechanically at Node 2 (`pl-med2img`), which strips 100% of DICOM text tags before Node 3 (`pl-lld_inference`) runs; weights $\theta$ are read-only (`chmod 0444`) $3 \times 3$ pixel filters.
-** **Objection 2 ("Cloud data egress"):** Refuted by on-premises `CUBE` + `pfcon` deployment (`titan`/`ekanite`) with `--network=none` on inference containers.
-** **Objection 3 ("Stochastic hallucination"):** Refuted by deterministic forward pass $\mathbf{z} = g_\theta(\mathbf{x})$ plus mandatory visual heatmap overlay (Series `1099`) verified by both technologist and radiologist (\cite{bizzo2023addressing, tsai2025clinical}).
-** **Objection 4 ("Multi-user privilege escalation"):** Refuted by `porter` + `berth-launcher` per-user container isolation (`mise-berth`) and `sessionEnv_build()` stripping host-shell access on shared `ProcessHost` (`pangea`).
+** **Objection 1 ("PHI in weights"):** Refuted at Node 2 (`pl-med2img`), stripping 100% of DICOM tags before Node 3 (`pl-lld_inference`); weights $\theta$ frozen (`0444`).
+** **Objection 2 ("Cloud egress"):** Refuted by on-premises `CUBE` + `pfcon` (`titan`/`ekanite`) running inference containers with `--network=none`.
+** **Objection 3 ("Hallucination"):** Refuted by deterministic pass $\mathbf{z} = g_\theta(\mathbf{x})$ plus Series `1099` QA overlay verified in PACS (\cite{bizzo2023addressing, tsai2025clinical}).
+** **Objection 4 ("Privilege escalation"):** Refuted by `porter` + `berth-launcher` per-user `mise-berth` isolation and `CALYPSO_HOST_CONTROL` stripping on `pangea`.
 
 .Mapping common "one-size-fits-all" hospital AI governance objections (derived from generative LLMs) to their architectural resolution in `ChRIS` (`CUBE`) + `mise`.
 [cols="2,2,3",options="header"]
@@ -50,16 +50,16 @@
 === Architectural Trade-Offs: Two-Plane Separation (`CUBE` + `mise`) vs. Alternatives (`RQ2`, `RQ3`)
 
 * **Paragraph 3 — Why keep `CUBE` as pure HATEOAS and put procedural control in `mise`:**
-** Embedding procedural PACS/operator macros inside `CUBE` would bloat the backend and couple it to site-specific workflows (\cite{pienaar2025ias, lehman1980programs, kruchten2012technical}).
-** Keeping `CUBE` as a pure `Collection+JSON` state machine (\cite{fielding2000rest, amundsen2011collection}) while placing procedural orchestration (`brasa`, `fond`, `salsa`, `cumin`) and session supervision (`porter`, `calypso`, `berth-launcher`) in `mise` lets both planes evolve independently (\cite{ford2021evolutionary}).
+** Embedding procedural PACS macros inside `CUBE` bloats the backend and couples it to site workflows (\cite{pienaar2025ias, lehman1980programs, kruchten2012technical}).
+** Keeping `CUBE` as `Collection+JSON` (\cite{fielding2000rest, amundsen2011collection}) and placing orchestration (`brasa`, `fond`, `salsa`, `cumin`) in `mise` enables independent evolution (\cite{ford2021evolutionary}).
 
 * **Paragraph 4 — Comparison against commercial PACS marketplaces and research pipeline frameworks:**
-** Versus commercial marketplaces (Aidoc, Nuance): zero licensing cost, full source/weight transparency, and sub-minute local execution without external VPN relays (\cite{allen2021road}).
-** Versus MONAI Deploy (\cite{monai2022deploy}) and Kaapana (\cite{scherer2020joint}): adds an integrated zero-trust operator shell (`chell`) and browser war-room (`ARGUS`) with per-user container berths (`mise-berth`) and declarative cluster provisioning (`stratus`).
+** Versus commercial marketplaces (Aidoc, Nuance): zero license fees, full source/weight transparency, sub-minute local execution (\cite{allen2021road}).
+** Versus MONAI Deploy (\cite{monai2022deploy}) and Kaapana (\cite{scherer2020joint}): adds zero-trust shell (`chell`), browser UI (`ARGUS`), `mise-berth` isolation, and `stratus`.
 
 === Threats to Validity and Limitations (`RQ4`)
 
 * **Paragraph 5 — Construct, internal, and external validity (\cite{runeson2009guidelines, wieringa2014design}) and study limitations:**
-** **Construct & internal validity:** Latency ($42.4\text{ s}$) and concordance ($\text{CCC} \ge 0.998$) were measured prospectively across $N=198$ real clinical studies (\cite{tsai2025clinical}), not synthetic benchmarks.
-** **External validity:** While demonstrated on pediatric LLD radiography at Boston Children's Hospital, the 6-node DAG pattern (`retrieve` $\to$ `med2img PHI airlock` $\to$ `inference` $\to$ `QA overlay` $\to$ `img2dicom PACS push`) generalizes directly to CT, MRI, and ultrasound workflows.
-** **Limitations:** Requires initial hospital networking approval for a local DICOM AE Title (`CHRIS_LLD`), basic Linux/container host administration (mitigated by `stratus`), and explicit burned-in pixel QA checks for modalities that embed text in pixel corners.
+** **Construct & internal validity:** Latency ($42.4\text{ s}$) and concordance ($\text{CCC} \ge 0.998$) measured prospectively across $N=198$ live clinical exams (\cite{tsai2025clinical}).
+** **External validity:** 6-node DAG (`retrieve` $\to$ `med2img` $\to$ `inference` $\to$ `QA` $\to$ `img2dicom`) generalizes to CT, MRI, and ultrasound.
+** **Limitations:** Requires hospital DICOM AE Title approval (`CHRIS_LLD`), Linux container administration (mitigated by `stratus`), and burned-in pixel QA checks.

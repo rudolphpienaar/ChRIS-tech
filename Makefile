@@ -9,9 +9,12 @@ TECTONIC_FMT_GLOB := $(TECTONIC_CACHE_DIR)/formats/*.fmt
 
 COMMON_PANDOC_FLAGS := -V lang=en -V geometry:margin=1in -V fontsize=11pt
 
-.PHONY: all papers clean help tectonic-cache
+.PHONY: all papers lint clean help tectonic-cache
 
-all: chris-tech storyboard
+all: lint chris-tech storyboard
+
+lint:
+	./scripts/lint_outline.py
 
 papers: all
 

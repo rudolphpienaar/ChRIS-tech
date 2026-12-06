@@ -3,44 +3,44 @@
 [NOTE]
 ====
 * **Editorial Overview — Section 1 (Introduction):**
-** **What this section is:** Companion framing to the 2025 clinical LLD paper (\cite{tsai2025clinical}), literature review of the clinical AI translation bottleneck, and formal Research Questions (`RQ1`–`RQ4`).
-** **Why it exists:** Establishes *why* a clinically validated, 100 MB pediatric imaging CNN still faces severe hospital deployment friction—and why solving that friction requires an architectural control plane (`ChRIS` + `mise`), not another neural network architecture.
-** **How it does it:** Anchors in our 2025 clinical benchmark ($N=198$, $42.4\text{ s}$ PACS round-trip), surveys the literature across three intersecting failure modes (closed commercial vendors, missing open hospital compute, and generative-AI-biased governance), and defines the paper's Design Science Research methodology.
-** **Storyboard fit:** **Act I (The Clinical Paradox)** — hooks the reader on the gap between published model accuracy and bedside adoption, then hands off to **Act II (The Category Error)** in Section 2.
+** **What this section is:** Companion framing to 2025 LLD paper (\cite{tsai2025clinical}), translation gap literature review, and `RQ1`–`RQ4`.
+** **Why it exists:** Shows why a validated 100 MB CNN hits hospital friction requiring an architectural control plane (`ChRIS` + `mise`).
+** **How it does it:** Anchors in 2025 clinical benchmark ($N=198$, $42.4\text{ s}$), reviews three deployment barriers, and defines DSR methodology.
+** **Storyboard fit:** **Act I (The Clinical Paradox)** — hooks reader on accuracy-vs-adoption gap; hands off to **Act II** (Section 2).
 ====
 
 === Clinical Context and Companion Paper Framing
 
-* **Paragraph 1 — Intro as companion paper to Tsai & Pienaar (2025):**
-** Pediatric leg-length discrepancy (LLD) is a high-volume orthopedic imaging problem associated with gait deviation, functional scoliosis, low back pain, and osteoarthritis (\cite{khamis2017gait, raczkowski2010scoliosis, sheha2018leg, rannisto2015leg, murray2015leg}), traditionally assessed on upright full-length or EOS low-dose radiographs (\cite{escott2013eos, garner2016eos, jarrett2021eos}).
-** While deep-learning landmark and cascaded models achieve strong retrospective accuracy (\cite{tsai2021landmark, zheng2020deep, lee2022computer, larson2022artificial, zheng2023lldnet, lezak2024systematic}), our first publication (\cite{tsai2025clinical}) reported the prospective clinical deployment and validation at Boston Children's Hospital ($N=84$ shadow phase, $N=114$ clinical phase, $42.4 \pm 3.9\text{ s}$ PACS round-trip, $88.6\%$ technologist acceptance).
-** That clinical paper treated the underlying software stack ("deployed on ChRIS" \cite{pienaar2015chris, pienaar2017chips, zhang2026bridging}) as a black box; this companion paper opens that box (`CUBE` \cite{cube2026source} + `mise` \cite{mise2026source}).
+* **Paragraph 1 — Companion paper to 2025 clinical LLD study:**
+** Pediatric LLD drives gait, spine, and joint morbidity (\cite{khamis2017gait, raczkowski2010scoliosis, sheha2018leg, rannisto2015leg, murray2015leg}); measured via upright or EOS radiographs (\cite{escott2013eos, garner2016eos, jarrett2021eos}).
+** Prior DL models proved retrospective accuracy (\cite{tsai2021landmark, zheng2020deep, lee2022computer, larson2022artificial, zheng2023lldnet, lezak2024systematic}); first pub (\cite{tsai2025clinical}) validated clinical PACS deployment ($N=198$, $42.4 \pm 3.9\text{ s}$, $88.6\%$ acceptance).
+** First pub treated ChRIS (\cite{pienaar2015chris, pienaar2017chips, zhang2026bridging}) as a black box; this companion paper opens `CUBE` (\cite{cube2026source}) + `mise` (\cite{mise2026source}).
 
-* **Paragraph 2 — Grounding in the current clinical AI state ("the implementation chasm"):**
-** Explosion of published deep-learning radiology models achieving expert-level retrospective benchmarks (\cite{litjens2017survey, rajpurkar2022aihealth, wu2021medical, topol2019high}), yet minimal routine adoption in clinical PACS (\cite{kelly2019key, eche2021toward, goldfarb2023uptake, damour2020underspec}).
-** Real bottleneck is not model accuracy ($F_1$ / Dice), but a confluence of three intersecting institutional realities: closed commercial PACS vendors (\cite{allen2021road, dikici2020integrating}), lack of open hospital compute infrastructure (\cite{wiens2019do, bizzo2023addressing}), and confused "one-size-fits-all" AI governance (\cite{bedoya2022governance, sendak2020translation}).
+* **Paragraph 2 — Grounding in current clinical state ("the implementation chasm"):**
+** Explosion of published DL radiology models (\cite{litjens2017survey, rajpurkar2022aihealth, wu2021medical, topol2019high}), yet minimal adoption in routine clinic (\cite{kelly2019key, eche2021toward, goldfarb2023uptake, damour2020underspec}).
+** Real bottleneck combines three intersecting realities: closed PACS vendors (\cite{allen2021road, dikici2020integrating}), missing hospital infrastructure (\cite{wiens2019do, bizzo2023addressing}), confused AI governance (\cite{bedoya2022governance, sendak2020translation}).
 
 === Literature Study: Three Intersecting Barriers to Clinical Translation
 
 * **Paragraph 3 — Barrier 1: Closed commercial PACS marketplaces and vendor lock-in:**
-** Commercial AI marketplaces (Nuance AI Marketplace, Aidoc, Arterys, Blackford, EnvoyAI) operate as proprietary black-box appliances with per-study fees and rigid cloud/VPN routing (\cite{allen2021road, leiner2021vendor, daye2022implementation}).
-** Incompatible with rapid academic iteration, pediatric/rare-disease models with small commercial markets, and full source-level inspectability (\cite{chen2021synthetic, dreyer2017machines}).
+** Commercial AI marketplaces (Nuance, Aidoc, Arterys, Blackford) act as proprietary black boxes with per-study fees (\cite{allen2021road, leiner2021vendor, daye2022implementation}).
+** Incompatible with academic iteration, rare pediatric cohorts, and full source-level inspectability (\cite{chen2021synthetic, dreyer2017machines}).
 
 * **Paragraph 4 — Barrier 2: Limitations of research pipeline managers and orchestration frameworks:**
-** Neuroimaging/scientific workflow engines (Nipype \cite{gorgolewski2011nipype}, fMRIPrep \cite{esteban2019fmriprep}, Nextflow \cite{di2017nextflow}, Snakemake \cite{molder2021sustainable}, Pegasus \cite{deelman2015pegasus}, XNAT \cite{marcus2007xnat}, Jupyter \cite{kluyver2016jupyter}) and provenance standards (W3C PROV-DM \cite{freire2008provenance, moreau2013provdm}) excel at offline batch processing on HPC clusters.
-** Lack event-driven clinical PACS integration (`C-FIND` / `C-MOVE` / `C-STORE`), sub-minute turnarounds, and multi-tenant zero-trust operator bastions.
-** Newer open-source clinical frameworks (MONAI Deploy \cite{monai2022deploy}, Kaapana \cite{scherer2020joint}) package containers well (MAPs / Kubernetes), but still require heavy DevOps orchestration and lack a unified terminal/web operational control plane (`mise` \cite{mise2026source}).
+** Research engines (Nipype, fMRIPrep, Nextflow, Snakemake, Pegasus, XNAT, Jupyter, PROV-DM \cite{gorgolewski2011nipype, esteban2019fmriprep, di2017nextflow, molder2021sustainable, deelman2015pegasus, marcus2007xnat, kluyver2016jupyter, freire2008provenance, moreau2013provdm}) target batch HPC.
+** Lack event-driven PACS integration (`C-FIND` / `C-MOVE` / `C-STORE`), sub-minute turnarounds, and multi-tenant zero-trust bastions.
+** MONAI Deploy (\cite{monai2022deploy}) and Kaapana (\cite{scherer2020joint}) package containers well, but lack a unified operator control plane (`mise` \cite{mise2026source}).
 
-* **Paragraph 5 — Barrier 3: The "one-size-fits-all" AI governance mismatch (generative LLMs vs. predictive CNNs):**
-** Hospital AI governance committees and regulatory checklists rapidly materialized in 2023–2025 in reaction to cloud-hosted generative LLMs and agentic tool-use loops (\cite{thirunavukarasu2023large, lee2023benefits, yao2023react, schick2023toolformer, song2025nondeterminism, searle1980minds, pienaar2026agentslie, price2019privacy, char2020identifying}).
-** Regulators and hospital compliance officers frequently apply generative-AI questionnaires indiscriminately to local, deterministic predictive imaging models.
-** Results in months-long governance delays over category-confused questions: e.g., *"Does the model hallucinate?"*, *"Is there prompt injection?"*, or *"Is patient PHI memorized in the model weights?"* (\cite{carlini2021extracting, carlini2023quantifying})—questions that are mathematically meaningless for a local 2D pixel CNN where 100% of DICOM text headers are stripped before inference.
+* **Paragraph 5 — Barrier 3: "One-size-fits-all" AI governance mismatch (generative LLMs vs. predictive CNNs):**
+** Hospital AI governance evolved reactively (2023–2025) around cloud generative LLMs and agentic loops (\cite{thirunavukarasu2023large, lee2023benefits, yao2023react, schick2023toolformer, song2025nondeterminism, searle1980minds, pienaar2026agentslie, price2019privacy, char2020identifying}).
+** Regulators apply genAI checklists indiscriminately to local, deterministic predictive pixel CNNs.
+** Stalls approval over meaningless questions (hallucination, prompt injection, "PHI in weights" \cite{carlini2021extracting, carlini2023quantifying}) despite 100% DICOM text stripping.
 
 === Methodological Framework and Research Questions
 
 * **Paragraph 6 — Scientific methodology and Research Questions (`RQ1`–`RQ4`):**
-** Follows Design Science Research (DSR) methodology (\cite{hevner2004design, peffers2007design}) combined with a longitudinal revelatory institutional case study (\cite{runeson2009guidelines, wieringa2014design}) at Boston Children's Hospital ($N=198$ prospective studies).
-** **RQ1 (Governance & Mathematical Separation):** How does decomposing an imaging workflow into an explicit ChRIS DAG provide mechanical proof that a predictive CNN is free of generative-LLM failure modes (specifically PHI exposure to model weights)?
-** **RQ2 (Hypermedia Compute vs. Procedural Control Plane):** How does coupling `CUBE`'s declarative `Collection+JSON` (HATEOAS) backend (\cite{fielding2000rest, amundsen2011collection, pienaar2025ias}) with the `mise` control plane (`brasa`, `fond`, `salsa`, `cumin`) bridge RESTful resource state and clinical/operator workflows?
-** **RQ3 (Multi-Tenant Isolation & Host Security):** How do `porter`, `calypso`, and `berth-launcher` enforce per-user container isolation (`mise-berth`) and privilege separation across hospital (`pangea`, `titan`) and cloud (`store`) bastions?
-** **RQ4 (Clinical Performance & Reliability):** Does an open-source, containerized DAG architecture meet real-time clinical PACS latency ($< 60\text{ s}$) and reliability requirements during prospective hospital operation?
+** Design Science Research (\cite{hevner2004design, peffers2007design}) + revelatory institutional case study (\cite{runeson2009guidelines, wieringa2014design}) at Boston Children's Hospital ($N=198$).
+** **RQ1 (Governance Separation):** How does ChRIS DAG decomposition mechanically prove a predictive CNN is free of genAI PHI-in-weights risks?
+** **RQ2 (HATEOAS + Control Plane):** How does coupling `CUBE` (`Collection+JSON` \cite{fielding2000rest, amundsen2011collection, pienaar2025ias}) with `mise` (`brasa`, `fond`, `salsa`, `cumin`) bridge declarative state and procedural workflows?
+** **RQ3 (Multi-Tenant Isolation):** How do `porter`, `calypso`, and `berth-launcher` enforce per-user `mise-berth` isolation across `pangea`, `titan`, and `store`?
+** **RQ4 (Clinical Performance):** Does an open-source containerized DAG meet real-time clinical PACS latency ($< 60\text{ s}$) and reliability in prospective production?
