@@ -1,70 +1,106 @@
-= Storyboard and Summary Narrative Arc: The ChRIS and mise Technical Companion Paper
-Author: Rudolph Pienaar and Andy Tsai
+= Storyboard & Summary Narrative Arc: ChRIS & `mise` Technical Companion Paper
+Rudolph Pienaar; Andy Tsai
 :doctype: article
 :toc: left
 :toclevels: 2
 :sectnums:
-:icons: font
 :stem: latexmath
-:figure-caption: Figure
-:table-caption: Table
-:imagesdir: .
+:icons: font
 
-== Premise and Companion Positioning
+== Premise & Central Thesis
 
-* *Clinical Anchor (`Tsai et al., European Radiology 2025/2026`):* Proved *clinically* and *prospectively* that an in-house deep learning model for pediatric limb-length discrepancy (LLD) could be deployed into routine hospital radiology at Boston Children's Hospital across a 3-month prospective shadow study ($N=84$, femoral/tibial MAD $0.2\text{ cm}$) and a 3-month prospective clinical study ($N=114$, femoral/tibial MAD $0.3\text{ cm} / 0.2\text{ cm}$) in $<5\text{ minutes}$ per exam pass:[\cite{tsai2025clinical,tsai2021landmark}].
-* *Technical Companion Thesis (`This Paper`):* Opens the systems and governance black box behind `Fig. 1` and `Fig. 2` of Tsai et al. (2025). It argues that clinical AI translation is blocked by two coupled problems inside the hospital firewall:
-1. *The "One-Size-Fits-All" AI Governance Trap:* Hospital AI governance committees formed reactively around cloud generative LLMs apply text-chatbot checklists to local, deterministic predictive vision models (`pl-lld_inference`), stalling approvals over category-confused questions such as *"is patient PHI memorized in the model weights?"*
-2. *The Hospital Computing & Control-Plane Gap:* Running, auditing, and evolving containerized clinical DAGs against hospital PACS requires pairing CUBE's declarative HATEOAS/`Collection+JSON` provenance substrate (`pfdcm`/`oxidicom`, `pfcon`) with `mise` (`fond`, `menu`, `cumin`, `salsa`, `brasa`, `calypso`, `porter`, `berth-launcher`, `stratus`, `chell`, `argus`) as a POSIX-like deterministic control plane pass:[\cite{pienaar2015chris,zhang2026bridging,pienaar2025ias,mise2026source}].
+* **Companion Context:** In 2025, Tsai and Pienaar published *"Clinical deployment and prospective validation of an AI model for limb-length discrepancy measurements using an open-source platform"* in *European Radiology* (\cite{tsai2025clinical}), validating an end-to-end pediatric lower-extremity LLD pipeline across $N = 198$ prospective studies ($N = 84$ shadow phase, $N = 114$ clinical phase) in $42.4 \pm 3.9\text{ s}$ with an $88.6\%$ technologist acceptance rate.
+* **The Unfinished Story:** Because that paper targeted a clinical radiology audience, it treated **ChRIS** as a black box.
+* **The Twin Thesis of This Companion Paper:**
+** **1. The "One-Size-Fits-All" AI Governance Problem:** Hospital AI governance committees evolved reactively around cloud-hosted generative LLMs (2023–2025) and apply generative-AI risk questionnaires indiscriminately to local, deterministic 100 MB imaging CNNs—stalling deployment over category-confused questions such as *"is patient PHI memorized in the model weights?"*
+** **2. Architectural Proof via `CUBE` + `mise`:** By decomposing the clinical pipeline into a 6-node containerized DAG on `CUBE` (where Node 2 [`pl-med2img`] strips $100\%$ of DICOM text tags before Node 3 [`pl-lld_inference`] ever runs a deterministic forward pass $\mathbf{z} = g_\theta(\mathbf{x})$) and supervising operator sessions through the `mise` zero-trust bastion (`porter`, `calypso`, `berth-launcher`, `brasa`, `stratus`, `chell`, `ARGUS`), governance compliance becomes a mechanically inspectable property of the architecture.
 
-== Five-Act Narrative Arc (Storyboard)
+---
 
-.Five-act narrative arc of the ChRIS and mise technical companion paper.
-[cols="1,2,3,3,2",options="header"]
+== The Five-Act Narrative Arc (Mapped to Section Editorial Overviews)
+
+[cols="1,2,2,2,2",options="header"]
 |===
-|Act |Section & Title |Dramatic Question |Core Technical Argument |Figures & Evidence
+| Act & Section | Dramatic Question | Key Claim & Evidence | Visual / Table Anchor | Handoff to Next Act
 
-|*Act I*
-|*Section 1: The Clinical Translation Chasm & Governance Trap* (Introduction & Literature Study)
-|Why do accurate imaging AI models stall before reaching hospital PACS, and why do governance boards ask if a bone-length CNN has "PHI in its weights"?
-|Hospital governance evolved reactively for cloud generative LLMs ($p_\theta(\mathbf{x}\mid\mathbf{z})$) and fails to distinguish them from local 100 MB deterministic predictive CNNs ($\mathbf{z}=g_\theta(\mathbf{x})$). Meanwhile, commercial AI marketplaces are costly black boxes, and CUBE's declarative HATEOAS backend needs a deterministic procedural control plane (`mise`, $H_{\text{IAS}}=0$) rather than brittle UI scripts or stochastic LLM agents ($H_{\text{MCP}}>0$).
-|Tsai et al. (2025) LLD review pass:[\cite{lezak2024systematic,tsai2025clinical}]; predictive vs. generative formalism pass:[\cite{pienaar2026agentslie}]; HATEOAS ground description pass:[\cite{fielding2000rest,amundsen2011collection,pienaar2025ias}].
+| **Act I: The Clinical Paradox** +
+(`Section 1: Introduction`, `¶1–¶6`)
+| *If our 100 MB pediatric LLD model works in 42 seconds with 0.999 concordance, why is clinical AI translation so hard?*
+| The bottleneck is not model accuracy ($F_1$/Dice), but three intersecting realities: closed commercial PACS vendors, missing hospital compute, and genAI-biased governance (`RQ1`–`RQ4`).
+| Companion framing to Tsai & Pienaar (2025) \cite{tsai2025clinical}
+| Sets up the biggest institutional blocker: the predictive vs. generative AI category error.
 
-|*Act II*
-|*Section 2: Mechanical Governance Proof via DAG Decomposition* (Background)
-|How does the ChRIS DAG architecture *mechanically prove* to a governance board that model weights never touch PHI, and how did shadow testing catch real-world PACS errors?
-|In the 6-node LLD DAG, Node 2 (`pl-med2img`) acts as a *mechanical PHI airlock* that strips $100\%$ of DICOM text metadata (`PatientName`, `MRN`, `DOB`) before Node 3 (`pl-lld_inference`) ever runs. The CNN sees only a 2D grayscale pixel matrix and outputs 6 $(x,y)$ coordinates. Real failure modes are corrupted/misrouted PACS inputs—solved by DAG QC gates (Nodes 1 & 4) during the shadow trial without modifying the CNN container.
-|*Figure 1* (`figs/governance-and-lld-dag.png`); Bizzo et al. 3-stage clinical governance protocol pass:[\cite{bizzo2023addressing}]; 4/132 corrupted studies auto-excluded in clinical trial pass:[\cite{tsai2025clinical}].
+| **Act II: The Category Error & The Clinical DAG** +
+(`Section 2: Background`, `¶1–¶5`)
+| *Why is asking "is PHI in the model weights?" mathematically meaningless for a predictive pixel CNN?*
+| Autoregressive LLMs ($P_\Phi(w_t \mid w_{<t})$) sample text; our U-Net CNN ($\mathbf{z}=g_\theta(\mathbf{x})$) applies frozen $3\times 3$ bone-edge filters to a pure pixel matrix after Node 2 (`pl-med2img`) strips 100% of DICOM text tags. `CUBE` models the DAG as `Collection+JSON` (HATEOAS) \cite{pienaar2025ias}.
+| `Table 1` (GenAI vs. Predictive CNN) & `Figure 1` (`figs/governance-and-lld-dag.png`)
+| Shows *what* the 6-node DAG guarantees; now how is the machine engineered and operated?
 
-|*Act III*
-|*Section 3: ChRIS and `mise` as a Machine* (Methods & System Architecture)
-|How is the complete platform architected from the hospital PACS wire up to the operator's terminal, browser, and container berth?
-|Tested against four Design Science hypotheses (`H1`--`H4`): (1) `ARGUS` and `chell` attach over `menu` to `calypso` on the bastion (`porter` $\to$ `calypso` $\to$ `brasa` $\to$ `fond` $\to$ `salsa`/`cumin`); (2) CUBE coordinates `pfdcm`/`oxidicom` (DICOM `C-FIND`/`C-MOVE`/`C-STORE`) and `pfcon` (with `pman` merged in); (3) `porter` + `berth-launcher` isolate users in rootless `mise-berth` containers (`/home/<user>`, `/anchors`, `/outgoing`, `--host-control=shell`).
-|*Figure 2* (`figs/chris-as-a-machine.png`), *Figure 3* (`figs/cube-and-what-it-stands-on.png`), *Figure 4* (`figs/berths-and-hosts.png`), and *Table 1* (triangulated clinical + systems metrics).
+| **Act III: The Machine (`CUBE` + `mise` Control Plane)** +
+(`Section 3: Methods`, `¶1–¶6`)
+| *How do `CUBE` and `mise` work together across hospital PACS and multi-tenant bastions?*
+| Below the `Collection+JSON` line: `CUBE` + 7 services (`PostgreSQL`, `DragonflyDB`, `Celery`, `pfcon`, `Swift`/`MinIO`, `Orthanc`, `oxidicom`/`pfdcm`). Above the line: `mise` (`porter`, `calypso`, `berth-launcher`, `brasa`, `fond`, `salsa`, `cumin`, `stratus`, `chell`, `ARGUS`) across `pangea`, `titan`, and `store`.
+| `Figure 2` (`chris-as-a-machine.png`), `Figure 3` (`cube-and-what-it-stands-on.png`), `Figure 4` (`berths-and-hosts.png`), & `Table 2` ($N=198$ telemetry)
+| Having proven the machine runs in $42.4\text{ s}$, how does it resolve every hospital governance objection?
 
-|*Act IV*
-|*Section 4: Reforming Governance, Hardening Security, and Scaling* (Discussion)
-|What are the broader lessons for hospital AI governance, multi-tenant security, and multi-hospital federation?
-|(1) Proposes a *Fast-Track Predictive Container Lane* for models that prove upstream DICOM text stripping, deterministic forward-pass inference, and in-firewall DAG execution. (2) Reports the 3-round adversarial security & modularity audit (`B1`--`B4`, `D`, `K`, `E`, `T`; 26 CI ratchets across $144,001$ LOC) and consent-bridged local capabilities. (3) Weighs Threats to Validity and introduces *sealed berths* (`figs/bastion-spoke.png`) for ARPA-H HARBOR.
-|Shadow ($N=84$, MAD $0.2\text{ cm}$) & Clinical ($N=114$, MAD $0.2\text{--}0.3\text{ cm}$, $<5\text{ min}$) outcomes; $>60\text{ s} \to <250\text{ ms}$ sharded CQRS query speedup; $0$ open S1/S2 findings.
+| **Act IV: Resolving the Governance Impasse** +
+(`Section 4: Discussion`, `¶1–¶5`)
+| *How does this architecture reform hospital AI governance and compare against commercial/research tools?*
+| Maps every generative-LLM governance objection to its mechanical proof in `CUBE` + `mise`; compares against commercial PACS marketplaces, MONAI Deploy, and Kaapana; evaluates threats to validity.
+| `Table 3` (Hospital AI Governance Scorecard)
+| Distills the lessons into a portable 5-point blueprint for other hospitals.
 
-|*Act V*
-|*Section 5: Move the Computation, Never the Data* (Conclusion)
-|What is the enduring takeaway for clinical AI engineering?
-|Clinical AI translation succeeds when hospitals own an open, inspectable computing substrate: CUBE as the declarative W3C PROV system of record, ChRIS DAGs as mechanical PHI and QC boundaries, and `mise` as the deterministic intent and container-berth control plane.
-|Synthesis of clinical trial (`Tsai et al. 2025`) and systems architecture (`ChRIS` + `mise`).
+| **Act V: The Blueprint** +
+(`Section 5: Conclusion`, `¶1–¶2`)
+| *What checklist can another academic medical center use tomorrow?*
+| Four core contributions + a 5-step deployment checklist (separate predictive vs. genAI intake, enforce a `pl-med2img` PHI airlock, return Series `1099` QA overlays, isolate sessions in `mise-berth`, automate via `stratus`).
+| 5-Point Actionable Checklist
+| Completes the companion arc to Tsai & Pienaar (2025).
 |===
 
-== Visual Figure Lineup (`figs/`) and Reconciliation with `mise` Diagrams
+---
 
-All four figures in the paper are rendered in the unified `mise` visual language (warm paper `#f8f7f4`, IBM Plex Sans/Mono, color-coded left-bar cards, 1680px @ 2x retina):
+== Section-by-Section Paragraph Map
 
-1. *Figure 1 (`figs/governance-and-lld-dag.png`):* **Governance Mismatch & The 6-Node ChRIS LLD DAG (`Tsai et al. 2025` Fig. 1 & Fig. 2 Opened).**
-   * *Part A:* Contrasts what hospital AI governance committees assume (*Generative AI / Cloud LLM*: autoregression $p_\theta(\mathbf{x}\mid\mathbf{z})$, text memorization in weights, prompt hallucination, cloud egress) against what clinical radiology pipelines actually run (*Predictive AI / Local CNN `pl-lld_inference`*: deterministic forward pass $\mathbf{z}=g_\theta(\mathbf{x})$, $0\%$ text in model, pixel-only convolution kernels, $100\%$ inside the hospital firewall).
-   * *Part B:* Walks the 6-node LLD DAG from Hospital PACS (`0`) $\to$ Root & QC Gate (`1`) $\to$ **The PHI Airlock (`2`, `pl-med2img`, where 100% of DICOM text tags are stripped)** $\to$ CNN Landmark Model (`3`, `pl-lld_inference`, pixels only) $\to$ Length & Error Check (`4`) $\to$ Visual Callout Burn (`5`) $\to$ PACS Push in $<5\text{ min}$ (`6`).
-2. *Figure 2 (`figs/chris-as-a-machine.png`):* **ChRIS Read as a Machine.**
-   * Shows the layered correspondence between a Linux machine, ChRIS through `mise` (`ARGUS` + `chell` over `menu` $\to$ `porter` $\to$ `calypso` $\to$ `brasa` $\to$ `fond` $\to$ `salsa`/`cumin`), ChRIS through the legacy UI, and the Hospital PACS above the server floor.
-3. *Figure 3 (`figs/cube-and-what-it-stands-on.png`):* **CUBE and What It Stands On.**
-   * Opens CUBE into its pod/container blocks (Django/uvicorn API, `DragonflyDB`, Celery `main1`/`main2`, `beat`, `nats`, PostgreSQL, CFS storage, `oxidicom` + `pfdcm` PACS gateway) and traces the 7 steps of a plugin instance through `pfcon` (with `pman` merged into `pfcon`).
-4. *Figure 4 (`figs/berths-and-hosts.png`):* **Session Isolation and Host Control (`!<cmd>`) Across `pangea`, `titan`, and the Oracle `store` VM.**
-   * Reconciles the earlier `README.md` ASCII art and `bastion-spoke.png` (`~/project/` with `incoming/` and `outgoing/`, `!` under `tasks`) with the shipped `porter 0.14.0` + `berth-launcher` architecture (`mise-berth` per-user containers with `/home/<user>`, `/anchors`, and `/outgoing`, and `--host-control=shell` inside the berth vs. `CALYPSO_HOST_CONTROL` stripped on `ProcessHost`).
+=== Abstract (`sections/00_abstract.adoc`)
+* Single, high-impact narrative paragraph (~270 words): frames the translation paradox, cites the $N=198$ ($42.4\text{ s}$, $88.6\%$ acceptance) clinical LLD study, identifies the "one-size-fits-all" generative-vs-predictive governance error, and summarizes how `CUBE` (Node 2 `pl-med2img` stripping 100% of DICOM text tags before Node 3 `pl-lld_inference`) + `mise` (`porter`, `calypso`, `berth-launcher`, `brasa`, `stratus`, `chell`, `ARGUS`) provide a governed blueprint.
+
+=== Section 1: Introduction (`sections/01_introduction.adoc`)
+* **Editorial Overview:** What it is, why it exists, how it works, and how it anchors **Act I**.
+* **Paragraph 1:** Companion paper framing to Tsai & Pienaar (2025) (\cite{tsai2025clinical}).
+* **Paragraph 2:** Grounding in the clinical AI translation gap (explosion of DL models vs. minimal bedside adoption).
+* **Paragraph 3:** Literature Barrier 1 — Closed commercial PACS marketplaces and vendor lock-in.
+* **Paragraph 4:** Literature Barrier 2 — Research pipeline managers (Nipype, Nextflow, XNAT, MONAI Deploy, Kaapana) and the missing operational control plane.
+* **Paragraph 5:** Literature Barrier 3 — The "one-size-fits-all" AI governance mismatch (generative LLMs vs. predictive pixel CNNs).
+* **Paragraph 6:** Design Science Research methodology (\cite{hevner2004design}) and Research Questions `RQ1`–`RQ4`.
+
+=== Section 2: Background (`sections/02_background.adoc`)
+* **Editorial Overview:** Anchors **Act II** — mathematical and structural separation of predictive CNNs from generative LLMs.
+* **Paragraph 1:** Why hospital AI governance defaults to generative-LLM assumptions.
+* **Paragraph 2:** Mathematical contrast: autoregressive text sampling $P_\Phi(w_t \mid w_{<t})$ vs. deterministic 2D spatial convolution $\mathbf{z} = g_\theta(\mathbf{x})$ (`Table 1` & `Figure 1A`).
+* **Paragraph 3:** Anatomy of the 6-node clinical LLD DAG (`pl-pacsretrieve` $\to$ `pl-med2img` $\to$ `pl-lld_inference` $\to$ `pl-lld_ch2heat` $\to$ `pl-MeasureLLD` $\to$ `pl-img2dicom` + `oxidicom`/`pfdcm`) (`Figure 1B`).
+* **Paragraph 4:** How DAG decomposition turns governance claims into inspectable container filesystem invariants.
+* **Paragraph 5:** Ground description of `CUBE` as a `Collection+JSON` (HATEOAS) backend (\cite{fielding2000rest, amundsen2011collection, pienaar2025ias}).
+
+=== Section 3: Methods and Systems Architecture (`sections/03_methods.adoc`)
+* **Editorial Overview:** Anchors **Act III** — full specification of the two-plane `CUBE` + `mise` machine and clinical telemetry.
+* **Paragraph 1:** System overview across the `HTTPS / Collection+JSON` boundary (`Figure 2`: `figs/chris-as-a-machine.png`).
+* **Paragraph 2:** Below the line — `CUBE` and its seven runtime dependencies (`Figure 3`: `figs/cube-and-what-it-stands-on.png`).
+* **Paragraph 3:** Above the line — `mise` operational control plane (`brasa`, `fond`, `salsa`, `cumin`, `stratus`, `chell`, `ARGUS`).
+* **Paragraph 4:** Multi-tenant session isolation (`porter`, `calypso`, `berth-launcher`) and reconciliation of earlier `mise` diagrams against `berths.adoc` (`pfcon` absorbing `pman`, `/anchors` + `/outgoing`, `--host-control=shell`).
+* **Paragraph 5:** Three production bastion topologies (`pangea` `ProcessHost`, `titan` systemd `LauncherHost`, Oracle `store` Compose `LauncherHost`) (`Figure 4`: `figs/berths-and-hosts.png`).
+* **Paragraph 6:** Prospective clinical telemetry across $N=198$ studies ($42.4 \pm 3.9\text{ s}$, $\text{CCC} \ge 0.998$, $88.6\%$ acceptance) (`Table 2`).
+
+=== Section 4: Discussion (`sections/04_discussion.adoc`)
+* **Editorial Overview:** Anchors **Act IV** — governance synthesis, architectural trade-offs, and validity.
+* **Paragraph 1:** Why "one-size-fits-all" governance stalls predictive medical imaging AI.
+* **Paragraph 2:** Hospital AI Governance Scorecard mapping each generative-AI objection to its mechanical proof in `ChRIS` + `mise` (`Table 3`).
+* **Paragraph 3:** Why keeping `CUBE` as pure HATEOAS and placing procedural orchestration in `mise` prevents monolith bloat (\cite{pienaar2025ias}).
+* **Paragraph 4:** Architectural comparison against commercial marketplaces, MONAI Deploy, and Kaapana.
+* **Paragraph 5:** Threats to construct, internal, and external validity (\cite{runeson2009guidelines}) and operational limitations.
+
+=== Section 5: Conclusion (`sections/05_conclusion.adoc`)
+* **Editorial Overview:** Anchors **Act V** — contributions and actionable checklist.
+* **Paragraph 1:** Summary of four core contributions.
+* **Paragraph 2:** Five-point actionable blueprint for academic medical centers and hospital AI governance committees.

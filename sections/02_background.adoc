@@ -1,23 +1,75 @@
-== Background: Clinical AI Governance and the ChRIS Substrate
+== Background
 
-=== 2.1 The "One-Size-Fits-All" AI Governance Bottleneck vs. Predictive Pipeline Reality
+[NOTE]
+====
+* **Editorial Overview — Section 2 (Background):**
+** **What this section is:** Formal contrast between generative LLMs and deterministic predictive imaging CNNs, anatomy of the 6-node clinical LLD DAG, and ground description of `CUBE`'s hypermedia (`Collection+JSON` / HATEOAS) backend.
+** **Why it exists:** Gives the reader (and hospital AI governance reviewers) the rigorous technical and mathematical vocabulary needed to see why generative-LLM risk controls fail on predictive pixel pipelines—and how `ChRIS` makes that separation visible at the container boundary.
+** **How it does it:** Contrasts autoregressive text generation against fixed-weight spatial convolution (`Table 1` and `Figure 1A`), walks through the 6-node LLD DAG showing where 100% of DICOM text PHI is stripped (`Figure 1B`), and briefly introduces `CUBE`'s HATEOAS resource model (\cite{fielding2000rest, amundsen2011collection, pienaar2025ias}).
+** **Storyboard fit:** **Act II (The Category Error & The Clinical DAG)** — resolves the governance confusion raised in Act I and sets up the full systems architecture (`CUBE` + `mise`) in **Act III (Section 3)**.
+====
 
-* *Paragraph Concept 1 (Mathematical and Architectural Separation of Predictive and Generative AI):* Resolving hospital AI governance gridlock requires a rigorous technical boundary between *deterministic predictive inference* and *probabilistic generative modeling* (`Figure 1, Part A`).
-** *Predictive Imaging AI (`pl-lld_inference`):* Given an input radiograph pixel matrix $\mathbf{x} \in \mathbb{R}^{H \times W}$, a trained CNN with fixed weights $\theta$ computes a deterministic forward composition of affine convolutions and pointwise nonlinearities $\mathbf{z} = g_\theta(\mathbf{x})$ pass:[\cite{tsai2021landmark,pienaar2026agentslie}]. In the LLD model, $\mathbf{z}$ consists of 6 spatial pseudo-probability heatmaps whose maxima yield the $(x, y)$ coordinates of the bilateral femoral head, medial femoral condyle, and tibial plafond.
-** *Generative AI (LLMs / Diffusion):* Given a prompt or compressed conditioning context $\mathbf{z}$, a generative model parameterizes a conditional probability distribution over a massive preimage space and draws a sample $\mathbf{x} \sim p_\theta(\mathbf{x} \mid \mathbf{z})$ pass:[\cite{pienaar2026agentslie}]. Because the generative step is a stochastic inverse map over tokenized language or pixel space, it can both hallucinate plausible falsehoods and regurgitate memorized training text.
-** *Why "PHI in Model Weights" Is Meaningless for `pl-lld_inference`:* When hospital compliance forms ask how a clinical imaging pipeline prevents patient PHI from leaking into or out of model weights, they conflate text autoregression with spatial feature extraction. In the ChRIS LLD DAG (`Figure 1, Part B`), `pl-med2img` (Node 2) strips $100\%$ of DICOM text metadata (`PatientName`, `PatientID`, `BirthDate`, `AccessionNumber`, institution strings) *before* the neural network container (`pl-lld_inference`, Node 3) is ever invoked. The CNN never receives text at training or inference time; its ~100 MB of weights encode only multi-scale spatial filters for cortical bone edges and joint spaces, and its output is strictly 6 coordinate pairs.
+=== Predictive Medical Imaging AI vs. Generative LLMs: Resolving the Governance Category Error
 
-.Governance mismatch and the ChRIS LLD DAG (`Tsai et al. 2025` Fig. 1 and Fig. 2 opened as a systems architecture). Part A contrasts generative LLM governance assumptions against predictive CNN reality; Part B shows how Node 2 (`pl-med2img`) acts as a mechanical PHI airlock stripping 100% of DICOM text tags before Node 3 (`pl-lld_inference`) executes.
-image::figs/governance-and-lld-dag.png[Governance mismatch and the ChRIS LLD DAG,width=100%]
+* **Paragraph 1 — Why hospital AI governance defaults to generative-LLM assumptions:**
+** Hospital AI governance boards grew up around cloud-hosted text LLMs (2023–2025), where unstructured clinical notes containing PHI are sent to external APIs and sampled stochastically (\cite{thirunavukarasu2023large, lee2023benefits, song2025nondeterminism, pienaar2026agentslie}).
+** When a radiology team submits a local 100 MB U-Net CNN (\cite{ronneberger2015unet, tsai2021landmark}) for governance review, it is evaluated with the same LLM questionnaire—stalling deployment for months over non-existent risks.
 
-* *Paragraph Concept 2 (How DAG Decomposition Mechanically Proves Governance & Safety Boundaries):* Rather than asking a hospital governance committee to trust a monolithic black-box application, ChRIS's DAG architecture makes data-handling invariants inspectable at the container boundary (`Figure 1, Part B`).
-** *Mechanical De-Identification Airlock:* Because each node in a ChRIS feed runs as an isolated container whose inputs and outputs are materialized in a separate directory (`/home/<user>/feeds/feed_<id>/<plugin>_<inst_id>/data/`), an auditor can inspect Node 2's output directory and verify that only raw pixel arrays and scalar pixel-spacing metadata enter Node 3 (`pl-lld_inference`).
-** *Real Failure Modes Are Boundary Errors, Solved by DAG Gates:* While a deterministic forward pass $g_\theta(\mathbf{x})$ never "hallucinates" text, it *will* produce meaningless coordinates if fed a chest radiograph, a corrupted DICOM buffer, or a JPEG stripped of physical `mm/pixel` spacing (a flaw that forced Larson et al. pass:[\cite{larson2022artificial}] to report errors in pixels rather than centimeters). During the Tsai et al. (2025) shadow trial ($N=84$), rare corrupted or misrouted studies produced outlier measurements; because ChRIS separates ingestion/validation (Node 1), pixel conversion (Node 2), inference (Node 3), and geometric error checking (Node 4), the team inserted automated pre- and post-inference sanity checks that automatically caught and excluded $4/132$ invalid studies during the subsequent clinical trial *without retraining or modifying the CNN container* pass:[\cite{tsai2025clinical}].
-** *Zero-Touch Shadow-to-Clinical Promotion:* Transitioning from the 3-month blinded shadow trial to the 3-month live clinical trial required changing only the PACS routing target of Node 6, guaranteeing that the exact model container validated in shadow mode was the one used in clinical care pass:[\cite{bizzo2023addressing,tsai2025clinical}].
+* **Paragraph 2 — Mathematical contrast: stochastic text generation vs. deterministic spatial convolution (`Table 1` & `Figure 1A`):**
+** **Generative text LLM:** Autoregressive conditional distribution $P_\Phi(w_t \mid w_1, \dots, w_{t-1})$ over a discrete text vocabulary $\mathcal{V}$; susceptible to stochastic hallucination, prompt injection, and training-text memorization across $10^9$–$10^{12}$ weights (\cite{carlini2021extracting, carlini2023quantifying, searle1980minds}).
+** **Predictive imaging CNN (`pl-lld_inference`):** Deterministic function $\mathbf{z} = g_\theta(\mathbf{x})$ mapping a 2D grayscale pixel matrix $\mathbf{x} \in \mathbb{R}^{512 \times 512}$ to an 8-channel anatomical landmark heatmap $\mathbf{z} \in [0,1]^{8 \times 512 \times 512}$ via fixed $3 \times 3$ spatial convolution kernels (\cite{ronneberger2015unet, tsai2021landmark}).
+** **Why "PHI in model weights" is meaningless here:** No text tokenizer or string embedding exists; 100% of DICOM text tags are stripped before inference; frozen weights $\theta$ (`chmod 0444`) encode only generic bone-edge detectors (femoral head, tibial plafond).
 
-=== 2.2 CUBE as the Declarative Ground and `mise` as the Operational Control Plane
+.Architectural and mathematical contrast between Generative LLMs (what "one-size-fits-all" governance assumes) and Deterministic Predictive Imaging CNNs (the deployed ChRIS LLD pipeline).
+[cols="2,3,3",options="header"]
+|===
+| Governance Dimension | Generative LLM (Governance Assumption) | Predictive Imaging CNN on ChRIS (Clinical Reality)
 
-* *Paragraph Concept 3 (CUBE as a Declarative Hypermedia System of Record):* Beneath both clinical automation and interactive research sits *CUBE* (`ChRIS_ultron_backEnd`), which models users, files, plugins, feeds, and compute resources through a HATEOAS `Collection+JSON` hypermedia API pass:[\cite{pienaar2015chris,zhang2026bridging,cube2026source,fielding2000rest,amundsen2011collection}].
-** We treat CUBE's HATEOAS design here as a ground architectural fact (analyzed in detail in `intent-server` pass:[\cite{pienaar2025ias}]): by representing entities and typed link relations rather than hard-coded RPC procedures, CUBE has remained a stable, W3C PROV-aligned provenance store across a decade of platform evolution pass:[\cite{moreau2013provdm,freire2008provenance}].
-** Operationalizing CUBE in a hospital or research setting, however, requires executing procedural *SeaGaP* (*Search--Gather--Pipeline*) workflows that span 8--15 dependent hypermedia transitions pass:[\cite{pienaar2025ias}].
-** *`mise` Completes the Architecture:* Rather than cramming procedural orchestration into a single web UI or exposing raw hypermedia traversal to every script, `mise` provides a shared, deterministic intent kernel (`brasa`) and session daemon (`calypso`) above CUBE, presenting the entire ChRIS platform as a familiar POSIX machine pass:[\cite{mise2026source,ritchie1974unix,pike1993plan9}].
+| **Mathematical Formulation**
+| Stochastic token sampling $w_t \sim P_\Phi(w_t \mid w_{<t})$ over discrete text vocabulary $\mathcal{V}$ \cite{song2025nondeterminism}
+| Deterministic forward pass $\mathbf{z} = g_\theta(\mathbf{x})$ over 2D pixel array $\mathbf{x} \in \mathbb{R}^{H \times W}$ \cite{ronneberger2015unet}
+
+| **Input Representation**
+| Unstructured clinical notes, free-text prompts, and embedded identifiers
+| Pure 2D grayscale image matrix (`PNG`); **100% of DICOM text metadata stripped prior to inference**
+
+| **What Model Weights Encode**
+| $10^9$–$10^{12}$ parameters encoding language semantics; documented risk of training-string memorization \cite{carlini2021extracting, carlini2023quantifying}
+| $\sim 10^7$ frozen $3 \times 3$ spatial filters (`~100 MB`) encoding cortical bone edges; zero text representation capacity
+
+| **Determinism & Hallucination**
+| Non-deterministic ($T > 0$); can fabricate plausible-sounding clinical claims \cite{pienaar2026agentslie}
+| Strictly deterministic ($g_\theta(\mathbf{x})$ is bit-identical on every run); outputs explicit coordinate heatmaps + confidence scores
+
+| **Prompt Injection Surface**
+| Vulnerable via untrusted text context \cite{yao2023react, schick2023toolformer}
+| Zero prompt surface; input parser accepts only numeric pixel tensors
+
+| **Data Residency & Egress**
+| Often cloud API-hosted (external network egress)
+| 100% on-premises inside hospital firewall (`titan`/`ekanite`); zero external egress
+|===
+
+image::figs/governance-and-lld-dag.png[Governance mismatch and the ChRIS LLD DAG,width=98%]
+
+=== Anatomy of the Clinical LLD Pipeline (`Figure 1B`)
+
+* **Paragraph 3 — Opening the black box of Tsai & Pienaar (2025) (`Fig. 1` & `Fig. 2` of the clinical paper):**
+** Clinical workflow follows the 3-stage Bizzo et al. (\cite{bizzo2023addressing}) integration pattern (technologist acquisition $\to$ automated ChRIS inference $\to$ radiologist verification in Synapse PACS).
+** Under the hood, ChRIS executes a 6-node containerized Directed Acyclic Graph (DAG) (\cite{pienaar2015chris, pienaar2017chips, zhang2026bridging}):
+*** **Node 1 (`pl-pacsretrieve`):** Queries PACS (`C-FIND` / `C-MOVE`) via `pfdcm`/`Orthanc` for study `AccessionNumber`.
+*** **Node 2 (`pl-med2img`) — The Mechanical PHI Airlock:** Converts pixel matrix to raw `PNG` (`image.png`, stripped of 100% of DICOM text tags) and writes metadata to a separate file (`meta.json`).
+*** **Node 3 (`pl-lld_inference`):** Reads *only* `image.png` (never `meta.json`); runs frozen U-Net weights $\theta$ on local GPU (`~7.5 s`) to emit 8 landmark heatmaps (\cite{tsai2021landmark, tsai2025clinical}).
+*** **Node 4 (`pl-lld_ch2heat`):** Combines heatmaps into a visual QA overlay.
+*** **Node 5 (`pl-MeasureLLD`):** Computes Euclidean pixel distances, applies DICOM `PixelSpacing` $(s_x, s_y)$, and renders tabular measurements onto `qa_image.png`.
+*** **Node 6 (`pl-img2dicom` + `oxidicom`/`pfdcm`):** Re-encapsulates `qa_image.png` into a new Derived Secondary Capture DICOM (`SeriesNumber = 1099`) using the original study tags and pushes to PACS via `C-STORE`.
+
+* **Paragraph 4 — How DAG decomposition turns governance claims into inspectable invariants:**
+** Instead of trusting a monolithic vendor executable, hospital compliance can inspect the input/output filesystem tree of each container node (`Figure 1B`) (\cite{parnas1972criteria, freire2008provenance, moreau2013provdm}).
+** Proves mechanically that Node 3 (`pl-lld_inference`) never receives text PHI, never modifies its frozen weights, and runs inside a network-isolated container (`--network=none`).
+
+=== Ground Description of `CUBE`: Hypermedia-Driven (`HATEOAS`) Compute Substrate
+
+* **Paragraph 5 — `CUBE` as a pure Level-3 REST (`Collection+JSON` / HATEOAS) state machine:**
+** `CUBE` (\cite{cube2026source}) exposes feeds, plugin instances (`plinst`), files, and pipelines through a strict `Collection+JSON` (`application/vnd.collection+json`) hypermedia API (\cite{fielding2000rest, amundsen2011collection, fowler2010rmm, rfc8288, rfc9110, rfc9111, balis2012hypermedia}).
+** While empirical studies show most public REST APIs violate hypermedia constraints or suffer client-side usability friction (\cite{bulthoff2014restful, rodriguez2016rest, neumann2021rest, bogner2023restful, coblenz2023rest}), we treat `CUBE`'s hypermedia design here as a foundational ground description (analyzed in depth in our Intent-Action Service work \cite{pienaar2025ias}): `CUBE` remains small, stateless, and durable because it models *domain resources and DAG state transitions*, while leaving procedural multi-step orchestration to the client control plane (`mise` \cite{mise2026source}).
