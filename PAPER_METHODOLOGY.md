@@ -47,7 +47,17 @@ When asked to write an outline, LLMs naturally gravitate toward writing full 40-
 
 ---
 
-## 4. Expanding from Telegraphic Outline to Full Submission Prose
+## 4. Epistemological Note: Why Canonical Outlines Beat Narrative Inflation
+
+In contemporary scientific publishing, narrative prose often functions as a **lossy compression/decompression artifact**:
+- **Author side (inflation):** The author starts with a structured mental graph (claims, equations, figures, tables, citations) and spends weeks inflating it into smooth connective prose (*"Furthermore, building upon these observations..."*) to satisfy 17th-century journal conventions.
+- **Reader side (decompression):** Experienced scientists (and AI systems) read a paper by stripping that connective prose back out—scanning the abstract, figures, tables, and paragraph topic sentences to reconstruct the underlying outline.
+
+By keeping the **Abstract** in full narrative prose and providing **Section Editorial Overviews** + a **Five-Act Storyboard** while keeping the body in **canonical telegraphic form**, this format preserves the pedagogical connective tissue at the macro level while giving zero rhetorical hiding places and instant random-access verification at the paragraph level.
+
+---
+
+## 5. Expanding from Telegraphic Outline to Full Submission Prose
 
 Because each `Paragraph N` in `sections/01_introduction.adoc`–`sections/05_conclusion.adoc` is a self-contained specification with its exact claims, equations, and `\cite{...}` keys already attached:
 1. Co-authors review and lock the Storyboard (`STORYBOARD.md`) and the telegraphic section outlines (`sections/01`–`05`).
