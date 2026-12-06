@@ -1,0 +1,99 @@
+== Methods and System Architecture
+
+_Note: Following Design Science Research guidelines pass:[\cite{hevner2004design}] and software-engineering case study methodology pass:[\cite{runeson2009guidelines}], this section specifies the implemented architecture of ChRIS and `mise` (at the December 2026 production release: `porter 0.14.0`, `brasa 0.58.0`, `chell 5.21.0`, `argus 0.59.3`, `calypso 0.30.0`, `stratus 0.21.0`) and details how its components fit together from the hospital PACS wire to the operator's berth._
+
+=== 3.0 Scientific Methodology and Falsifiable Systems Hypotheses
+
+* *Paragraph Concept 0 (Design Science Framing, Hypotheses `H1`--`H4`, and Triangulated Evidence):* To evaluate an operational clinical-computing architecture rigorously, we combine *Design Science Research (DSR)* pass:[\cite{hevner2004design}] with a *revelatory longitudinal case study* pass:[\cite{runeson2009guidelines}] anchored to the prospective clinical LLD deployment of Tsai et al. (2025) pass:[\cite{tsai2025clinical}].
+** *Falsifiable Systems Hypotheses (`H1`--`H4`):*
+*** *H1 (Clinical Turnaround & DAG Governance Modularity):* Decomposing a clinical AI workflow into a declarative CUBE DAG over containerized plugins mechanically strips DICOM text PHI before model inference and allows a prospective shadow study to add input/output QC gates and switch PACS routing to a live clinical study *with zero modification to the neural network container* while keeping end-to-end turnaround $<5\text{ minutes}$ pass:[\cite{tsai2025clinical}].
+*** *H2 (Intent Compression & Deterministic Execution):* Introducing a deterministic intent kernel (`brasa`) over CUBE's `Collection+JSON` hypermedia graph reduces per-workflow client call fan-out from $8\text{--}15$ dependent REST calls to $1$ intent command with $H_{\text{IAS}}(i) = 0$ procedural hallucination risk pass:[\cite{pienaar2025ias,pienaar2026agentslie}].
+*** *H3 (Bounded Materialized Projections vs. Competing Authority):* Sharded, schema-versioned CQRS checkpoints in a long-lived session daemon (`calypso`/`cumin`) reduce warm execution-graph query latency by $>200\times$ (from $>60\text{ s}$ cold crawl to $<250\text{ ms}$) while remaining $100\%$ disposable and reconstructible from CUBE pass:[\cite{blakeley1986materialized,fowler2011cqrs}].
+*** *H4 (Zero-Trust Multi-Tenant Berth Isolation):* Separating the authentication door (`porter`) from a privilege-isolated container launcher (`berth-launcher`) enables full Linux shell and developer tool execution (`!<cmd>`) inside per-user, capability-dropped containers (`mise-berth`) without exposing the host OS, Docker socket, or sibling user sessions.
+** *Triangulated Evidence Corpus:* Claims are evaluated across (1) prospective clinical trial records ($N=84$ shadow and $N=114$ clinical EOS scanograms, $396$ limb measurements pass:[\cite{tsai2025clinical}]); (2) live production telemetry from Boston Children's Hospital (`ekanite`, $5,542$ plugin jobs across $661$ feeds; `titan`, $124$-berth capacity; `store` OCI VM); (3) static and dynamic repository metrics across the 13-workspace `mise` monorepo ($144,001$ LOC, $1,138$ source files, 26 CI invariant ratchets); and (4) a 3-round multi-agent adversarial security and modularity audit (`PR #1542`--`#1620`).
+
+=== 3.1 ChRIS and `mise` as a Machine: The Three-Plane Architecture
+
+* *Paragraph Concept 1 (Reading the Stack as a Linux Machine Across Three Planes):* As illustrated in `Figure 2`, the complete architecture is organized into layered rows read across three columns—*ChRIS through `mise`* (on a bastion), *ChRIS through the legacy single-page UI*, and *the Hospital PACS*—above a shared server and compute floor.
+** *Where the Person Is (Surfaces, Not Layers):* `ARGUS` (the web desktop built on `@fnndsc/orrery`) and `chell` (the terminal REPL and script runner, `chell -c` under cron) sit above the bastion box and attach to the same session over `@fnndsc/menu`'s typed WebSocket wire. Changing directory (`cd`) or starting a job in `chell` immediately moves `ARGUS`, and `ARGUS`'s indwelling console pane is a live `chell` running on a pseudo-terminal (`node-pty`) on the bastion pass:[\cite{kluyver2016jupyter,mise2026source}].
+** *The Bastion (`porter` $\to$ `calypso` $\to$ `brasa` $\to$ `fond` $\to$ `chris` / `stratus` driver):* Inside the bastion box, every row plays the exact role of a standard Linux operating-system layer pass:[\cite{ritchie1974unix,pike1993plan9}]:
+*** `porter` is the login manager (`gdm`/`getty`): it authenticates the user at the door, manages device-code door tokens, and starts or reattaches their session.
+*** `calypso` is the login session (`sshd`/`tmux`): it hosts one `brasa` engine over a WebSocket so long-running steps and warm caches survive a closed browser tab.
+*** `brasa` core is the shell and coreutils (`bash` + `coreutils`): it owns the command parser, pipelines (`|`), redirects (`>`), variables, history, and `/proc` task control, emitting a Zod-validated `CommandEnvelope` receipt (`status`, `exitCode`, typed `model`, `resolutionTrace`, and rendered view) for every command pass:[\cite{snover2002monad,mise2026source}].
+*** `fond` is the kernel Virtual Filesystem (VFS) switch: it defines the `VfsProvider` contract, longest-prefix mount table, and `Result` error propagation with zero knowledge of any backend.
+*** The backend driver (`salsa` + `cumin` over `chrisapi` for ChRIS; or `stratus` over `oci-*` SDKs for cloud infrastructure) mounts the remote world as a file tree: ChRIS File System (CFS) at `/`, running jobs at `/proc/jobs`, the PACS gateway at `/net/pacs` (or `/pacs`), and plugins/pipelines as executables in `/bin`.
+
+.ChRIS read as a machine (`figs/chris-as-a-machine.png`). Rows are layers, each running inside the one beneath; surfaces (`ARGUS` and `chell`) attach from above over the `menu` WebSocket wire. Below the network line sits the server's machine: CUBE, the `pfdcm`/`oxidicom` PACS gateway, the `pfcon` compute coordinator, OpenShift/Kubernetes, and the cloud or on-prem hardware substrate.
+image::figs/chris-as-a-machine.png[ChRIS as a machine,width=100%]
+
+=== 3.2 Beneath the Network Line: CUBE, the PACS Gateway, and `pfcon` Compute Execution
+
+* *Paragraph Concept 2 (CUBE Internals and the 7-Step Lifecycle of a Clinical Plugin Instance):* Opening the server box below the network line (`Figure 3`) reveals how CUBE coordinates PACS retrieval, durable storage, and containerized plugin execution across in-network and out-of-network compute resources.
+** *Inside the CUBE Deployment:* CUBE runs as a suite of services (pods on OpenShift/Kubernetes or containers under Docker Compose): the Django 6.0 API server on `uvicorn` (serving `Collection+JSON` over HTTP and `LONK` WebSockets for PACS progress), `DragonflyDB` as the task broker, Celery workers (`main1` to dispatch jobs, `main2` to poll, cancel, and clean up), `celery beat` for periodic schedules, `nats` as the internal event bus, `PostgreSQL` as the metadata and plugin registry database, and CFS object/file storage (`Swift`, `S3`, or POSIX `fslink`) pass:[\cite{cube2026source,zhang2026bridging}].
+** *The Bidirectional Hospital PACS Gateway (`pfdcm` and `oxidicom`):* The hospital PACS archive never sees CUBE's REST API and is never written to directly by a client. Instead, CUBE's API calls `pfdcm` over HTTP to issue DICOM `C-FIND` queries and `C-MOVE` retrieve requests; the hospital PACS pushes the requested DICOM series over port `11111` (`C-STORE`, AE title `ChRIS`) to `oxidicom`, a dedicated high-throughput DICOM receiver that writes series directly into CFS storage, registers them in PostgreSQL through the broker, and streams real-time progress over `nats` (`LONK`) to attached browsers and shells.
+** *The Compute Coordinator (`pfcon`):* Since September 2025, `pman` has been folded into `pfcon`, making `pfcon` the single Flask/Gunicorn daemon per compute resource. As traced by steps `(1)`--`(7)` in `Figure 3`: (1) a caller posts a plugin instance to CUBE's API; (2) the API records it in PostgreSQL and enqueues it on `DragonflyDB`; (3) a `main1` worker dispatches the job over HTTP to `pfcon`; (4) `pfcon` runs a `copyjob` op-container to stage input files from shared storage (or unzips an HTTP payload on an out-of-network compute host); (5) `pfcon` schedules the plugin's OCI container (e.g., `pl-lld_inference`) as a Kubernetes Job/Pod or Docker container with `/incoming` and `/outgoing` mounted; (6) the cluster scheduler executes the container; and (7) `pfcon` stages `/outgoing` back to CFS while `main2` marks the instance `finishedSuccessfully`.
+
+.CUBE and what it stands on (`figs/cube-and-what-it-stands-on.png`). The CUBE deployment in the center, callers (`mise` bastion and `ChRIS_ui`) and the hospital PACS at the left, in-network and out-of-network `pfcon` compute resources at the right, and Red Hat OpenShift on Kubernetes over the cloud/on-prem substrate below. Circled numbers `(1)`--`(7)` trace one plugin instance from invocation to materialized output.
+image::figs/cube-and-what-it-stands-on.png[CUBE and what it stands on,width=100%]
+
+=== 3.3 Session Continuity, Sharded CQRS Checkpoints, and Multi-Tenant Berth Isolation
+
+* *Paragraph Concept 3 (Two-Phase Daemon Warm-Up and Sharded CQRS Checkpoints in `calypso` / `cumin`):* To make interactive navigation over thousands of clinical feeds instantaneous without creating a second competing database, `calypso` and `cumin` maintain strictly bounded, disposable CQRS read projections pass:[\cite{blakeley1986materialized,young2010cqrs,fowler2011cqrs}].
+** *Non-Blocking Readiness:* When `calypso` boots, it blocks only on CUBE token verification and fetching `/bin` before writing its berth file; expensive background sweeps (user feeds, `/PUBLIC`, `/etc/group`, and the PACS query index) warm asynchronously behind the prompt while advertising `warmupPending` in the prompt context.
+** *Sharded `/proc/jobs` Checkpoints:* On Boston Children's Hospital's production `ekanite` CUBE ($5,542$ plugin jobs across $661$ feeds), a cold pagination crawl takes $>60\text{ s}$. `cumin` writes an identity-keyed, schema-versioned (`LIST_CHECKPOINT_SCHEMA = 2`), `0600`-mode sharded checkpoint (`roster.json` + one shard file per feed) so that mutating one feed rewrites only that feed's shard, and a warm `find` over all $5,542$ jobs completes in $<250\text{ ms}$ with zero CUBE HTTP requests before reconciling background deltas.
+
+* *Paragraph Concept 4 (Reconciling the `mise` Figures with `berths.adoc`: `ProcessHost` vs. `LauncherHost` and What `!<cmd>` Does):* While the foundational bastion figures (`Figure 2` and `docs/bastion.adoc`) depict a single bastion box, production deployment across operator workstations and multi-user hospital/cloud spokes requires two distinct session-hosting modes in `porter` (`Figure 4`).
+** *Reconciliation Note (`README.md` ASCII art & `bastion-spoke.png` vs. `berths.adoc`):* In early spoke designs (`bastion-spoke.png`), a spoke container was described as "one per cohort" with `/incoming` (read-only) and `/outgoing` mounted under `~/project/`, and `calypso` granted `!` host-shell access under the `tasks` tier. In the shipped berth architecture (`porter 0.14.0`, `docs/berths.adoc`), `porter` delegates container lifecycle to `berth-launcher` (`PORTER_BERTHS=launcher`), each person gets *one persistent berth of their own* (`mise-berth-<user>-<key>`) with `/home/<user>`, `/anchors` (`MISE_BERTH_ANCHORS`, replacing `/incoming`), and `/outgoing` (`MISE_BERTH_OUTGOING`), and container-scoped shell access is governed by `--host-control=shell` (`tasks` is reserved exclusively for `stratus` cloud-spending operations).
+** *How the Three Live Hosts (`pangea`, `titan`, `store`) Are Configured (`Figure 4`):*
+*** **`pangea` (Operator Hub Workstation, `PORTER_BERTHS=local` $\to$ `ProcessHost`):** Runs as a user systemd unit (`~/.config/systemd/user/porter.service`) fronting BCH's `ekanite` CUBE (`http://ekanite.tch.harvard.edu:32223/api/v1/`). Each login gets seven `0700` directories under `~/.local/state/porter/<key>/` verified via `/proc/self/fd`. Because all child processes share the operator's OS UID (`rudolph`), `sessionEnv_build` strips `PORTER_*` and `CALYPSO_HOST_CONTROL` from child sessions: typing `!<cmd>` in a browser door session is refused, and in `chell --door` it relays back to the attaching client's terminal (whereas local developer host control `shell,files,pipes` is invoked via a direct `chell --daemon --host-control=shell,files,pipes` or a `PORTER_CHELL` wrapper).
+*** **`titan` (BCH Hospital Intranet Bastion, `PORTER_BERTHS=launcher` $\to$ `LauncherHost`):** Runs system units `porter.service` + `berth-launcher.service` fronting `ekanite`. Only `berth-launcher` holds `/var/run/docker.sock`. Each user who signs in at `https://titan.tch.harvard.edu` gets an isolated Docker container (`mise-berth-<user>-<key>`, $124$-berth host capacity) running as their CUBE `<uid>:<gid>` (`ReadonlyRootfs`, `CapDrop=ALL`, `no-new-privileges`, $1\text{ CPU} / 2\text{ GiB} / 512\text{ PIDs}$) with `--host-control=shell --expose-host-control` inside the container. Typing `!<cmd>` runs inside the user's own `mise-berth` container (full PTY for `!nvim`/`!ipython` or pipes for `!python3`/`!dcm2niix`) and **never touches `titan`'s host OS**.
+*** **Oracle Cloud `store` VM (Public Stand-In Spoke, `PORTER_BERTHS=launcher` via `stratus` Compose):** Deployed reproducibly via `chris deploy store` (`packages/stratus/src/chris/compose.ts`) fronting `https://cube.chrisproject.org/api/v1/` and `https://porter.chrisproject.org`. Both `porter` and `berth-launcher` run as containers; when a user logs in, `berth-launcher` creates a private bridge wire `mise-berth-net-<user>`, dynamically attaches `porter` to it, and attaches the berth to `cube-net` (where `enable_icc=false` blocks berth-to-berth traffic). Typing `!<cmd>` executes inside the user's isolated `mise-berth` container on the spoke VM.
+
+.Session isolation and `--host-control` (`!<cmd>`) across the three production deployments (`figs/berths-and-hosts.png`): `pangea` (`ProcessHost` local child processes), `titan` (hospital bastion with systemd `berth-launcher`), and the Oracle Cloud `store` VM (cloud spoke with containerized `porter` and `berth-launcher`).
+image::figs/berths-and-hosts.png[Session isolation and host control across pangea, titan, and store,width=100%]
+
+.Triangulated empirical and systems measurements across the prospective LLD deployment (`Tsai et al. 2025`) and the live `ChRIS` + `mise` production stack.
+[cols="2,3,3,2",options="header"]
+|===
+|Evaluation Dimension |Metric / Observable |Measured Outcome |Hypothesis / Source
+
+|*Clinical Prospective Shadow Trial* (07/2024--09/2024)
+|$N=84$ children ($168$ femurs, $168$ tibias); AI hidden from radiologists
+|Femur MAD (IQR): $0.2\text{ cm}$ ($0.3\text{ cm}$), $\text{CCC}=0.997$; Tibia MAD (IQR): $0.2\text{ cm}$ ($0.3\text{ cm}$), $\text{CCC}=0.971$
+|`H1` pass:[\cite{tsai2025clinical}]
+
+|*Clinical Prospective Live Trial* (11/2024--01/2025)
+|$N=114$ children ($228$ femurs, $228$ tibias); AI visible at PACS reading
+|Femur MAD (IQR): $0.3\text{ cm}$ ($0.4\text{ cm}$), $\text{CCC}=0.968$; Tibia MAD (IQR): $0.2\text{ cm}$ ($0.3\text{ cm}$), $\text{CCC}=0.974$
+|`H1` pass:[\cite{tsai2025clinical}]
+
+|*End-to-End Clinical Turnaround & PHI Stripping*
+|PACS $\to$ `pfdcm`/`oxidicom` $\to$ 6-node ChRIS DAG (`pl-med2img` strips $100\%$ DICOM text) $\to$ PACS `C-STORE`
+|$< 5\text{ minutes}$ per study; $0\%$ DICOM text metadata passed to `pl-lld_inference`
+|`H1` pass:[\cite{tsai2025clinical}]
+
+|*Shadow-Phase Fault Discovery*
+|Corrupted / non-standard inputs caught by DAG post-processing gate
+|$4 / 132$ clinical-period studies automatically flagged & excluded before reading
+|`H1` pass:[\cite{tsai2025clinical}]
+
+|*Intent Call Compression*
+|Client operations per *SeaGaP* workflow (raw `Collection+JSON` vs. `brasa`)
+|$8\text{--}15$ dependent HTTP calls $\to$ $1$ deterministic command (`CommandEnvelope`)
+|`H2` pass:[\cite{pienaar2025ias,mise2026source}]
+
+|*CQRS Execution-Graph Latency* (`ekanite` CUBE)
+|`find` / `/proc/jobs` across $5,542$ plugin jobs in $661$ feeds
+|$> 60\text{ s}$ cold CUBE pagination crawl $\to$ $< 250\text{ ms}$ warm sharded checkpoint (0 CUBE requests)
+|`H3` pass:[\cite{mise2026source}]
+
+|*Multi-Tenant Berth Isolation* (`titan` & `store`)
+|Per-user `mise-berth:latest` container limits & network segmentation
+|$1\text{ CPU}$, $2\text{ GiB}$ RAM, $512\text{ PIDs}$, `CapDrop=ALL`, `ReadonlyRootfs`, `enable_icc=false` ($124$ berths on `titan`, $2$ on `store`)
+|`H4` pass:[\cite{mise2026source}]
+
+|*Codebase Modularity & Safety Ratchets*
+|13 npm workspaces ($1,138$ files, $144,001$ LOC) under 26 CI lints + 3-round adversarial audit
+|$0$ open S1/S2 vulnerabilities; $30$ total type casts (ratcheted ceiling); $0$ ChRIS imports in `brasa` core; $\le 80$ LOC/function ceiling
+|`H2`--`H4` pass:[\cite{mise2026source}]
+|===

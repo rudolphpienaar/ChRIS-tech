@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Berths, host control, and the three ChRIS/mise deployment topologies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f8f7f4;
+    --ink: #1f2228;
+    --muted: #6b6f78;
+    --rule: #c9c6bf;
+    --card: #ffffff;
+    --dark: #2b2f3a;
+    --dark-2: #3a3f4c;
+    --mise: #2a4ea8;
+    --mise-tint: #e9edf7;
+    --chris: #c9c6bf;
+    --chris-tint: #edecea;
+    --redhat: #d9281f;
+    --redhat-tint: #fbeae6;
+    --oci: #e8720c;
+    --oci-tint: #fdf0e4;
+    --pacs: #6b3fa0;
+    --pacs-tint: #efe8f7;
+    --linux: #2f7d3b;
+    --linux-tint: #e8f3ea;
+    --server-tint: #fbefe9;
+    --cred: #f1ead2;
+    --cred-edge: #c9a227;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.42; width: 1680px; padding: 36px 40px 30px; position: relative; }
+  code, .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.95em; }
+  h1 { font-size: 29px; font-weight: 700; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .lead { max-width: 1220px; color: #3e424b; margin: 0 0 22px; font-size: 13.5px; }
+  .refs { position: absolute; right: 40px; top: 44px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; }
+
+  .grid { display: grid; grid-template-columns: 185px 1fr 1fr 1fr; gap: 14px; }
+  .colhead { font-weight: 700; font-size: 14.5px; }
+  .colhead small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .colhead.mise { color: var(--mise); }
+  .colhead.linux { color: var(--linux); }
+  .colhead.oci { color: var(--oci); }
+
+  .layer { padding-top: 6px; }
+  .layer b { display: block; font-size: 13.5px; }
+  .layer span { color: var(--muted); font-size: 12px; display: block; }
+
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 9px 12px; position: relative; }
+  .card::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--chris); }
+  .card.mise::before { background: var(--mise); }
+  .card.linux::before { background: var(--linux); }
+  .card.oci::before { background: var(--oci); }
+  .card.pacs::before { background: var(--pacs); }
+  .card.redhat::before { background: var(--redhat); }
+  .card.cred { background: var(--cred); border-color: var(--cred-edge); }
+  .card.cred::before { background: var(--cred-edge); }
+  .card b { font-weight: 600; }
+  .card .dim { color: var(--muted); }
+
+  .box { border-radius: 10px; padding: 11px 12px; }
+  .box.bastion { background: var(--mise-tint); border: 1px solid #c7d0e8; }
+  .box.berth { background: var(--linux-tint); border: 1px solid #b8d9be; }
+  .box.ocibox { background: var(--oci-tint); border: 1px solid #f2c9a5; }
+  .box .boxhead { font-size: 12px; margin: 0 0 8px; color: var(--ink); }
+  .stack { display: grid; gap: 9px; }
+
+  .legend { display: flex; gap: 22px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .legend .sw { display: inline-block; width: 20px; height: 13px; border: 1px solid var(--rule); border-radius: 3px; border-left-width: 4px; vertical-align: -2px; margin-right: 6px; background: #fff; }
+  .legend .sw.mise { border-left-color: var(--mise); }
+  .legend .sw.linux { border-left-color: var(--linux); }
+  .legend .sw.oci { border-left-color: var(--oci); }
+  .legend .sw.cred { border-left-color: var(--cred-edge); background: var(--cred); }
+  .foot { color: #3e424b; font-size: 12.5px; max-width: 1600px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Session isolation and host control across the three live deployments</h1>
+<div class="refs">docs/berths.adoc · apps/porter/docs/porter.adoc · porter 0.14.0</div>
+<p class="lead">How <code>porter</code>, <code>berth-launcher</code>, and <code>calypso</code> isolate sessions and govern shell escapes (<code>!&lt;cmd&gt;</code>) across the three production hosts: <b>pangea</b> (operator Hub workstation in <code>ProcessHost</code> mode), <b>titan</b> (Boston Children's Hospital intranet bastion with systemd <code>berth-launcher</code>), and the <b>Oracle Cloud <code>store</code> VM</b> (stand-in spoke deployed by <code>stratus</code> with containerized <code>porter</code> and <code>berth-launcher</code>).</p>
+
+<div class="grid">
+  <div></div>
+  <div class="colhead mise">1. <code>pangea</code> · Hub / Workstation<small><code>http://pangea:4180</code> · ProcessHost (<code>PORTER_BERTHS=local</code>)</small></div>
+  <div class="colhead linux">2. <code>titan</code> · Hospital Intranet Bastion<small><code>https://titan.tch.harvard.edu</code> · LauncherHost (systemd)</small></div>
+  <div class="colhead oci">3. Oracle <code>store</code> VM · Cloud Spoke<small><code>https://porter.chrisproject.org</code> · LauncherHost (Compose)</small></div>
+
+  <div class="layer"><b>Door &amp; Launcher</b><span>how <code>porter</code> starts a user's session</span></div>
+  <div class="card mise"><b>User systemd service</b> (<code>~/.config/systemd/user/porter.service</code>)<br>Runs published tree in <code>~/.local/share/porter-published</code>. No <code>berth-launcher</code>; spawns child processes directly under <code>rudolph</code>'s UID after verifying <code>place_check</code> (<code>/proc/self/fd</code>).</div>
+  <div class="card linux"><b>System units</b> (<code>porter.service</code> + <code>berth-launcher.service</code>)<br>Unprivileged user <code>porter</code> talks over <code>/run/berth-launcher/launcher.sock</code> (with bearer secret) to <code>berth-launcher</code>, the sole holder of <code>/var/run/docker.sock</code>.</div>
+  <div class="card oci"><b>Compose services</b> (<code>porter</code> + <code>berth-launcher</code> via <code>stratus</code>)<br>Caddy TLS fronts <code>porter</code> on internal <code>door</code> net; <code>porter</code> calls <code>berth-launcher</code> over <code>/srv/berth/run/launcher.sock</code>; launcher dynamically joins <code>porter</code> to each berth's wire.</div>
+
+  <div class="layer"><b>Where <code>calypso</code> runs</b><span>process vs. per-user berth container</span></div>
+  <div class="box bastion">
+    <p class="boxhead"><b>HOST CHILD PROCESS</b> (<code>ProcessHost</code>): one <code>chell --daemon</code> child per identity on <code>pangea</code>.</p>
+    <div class="stack">
+      <div class="card mise"><b>Per-identity <code>0700</code> folders</b><br><code>~/.local/state/porter/&lt;key&gt;/{config,run,cache,tmp,home,state,data}</code> settled via open <code>/proc/self/fd</code> handles.</div>
+      <div class="card cred"><b>Host control stripped</b> (<code>sessionEnv.ts</code>)<br><code>CALYPSO_HOST_CONTROL</code> is withheld from door child processes so ChRIS logins cannot get a shell as <code>rudolph</code> on <code>pangea</code> (<code>:stratus oci</code> enabled for cloud tasks).</div>
+    </div>
+  </div>
+
+  <div class="box berth">
+    <p class="boxhead"><b>PER-USER CONTAINER</b> (<code>mise-berth-&lt;user&gt;-&lt;key&gt;</code> from <code>mise-berth:latest</code>, 124-berth capacity).</p>
+    <div class="stack">
+      <div class="card linux"><b>Container walls &amp; volumes</b><br>Runs as CUBE <code>&lt;uid&gt;:&lt;gid&gt;</code>, <code>ReadonlyRootfs</code>, <code>CapDrop=ALL</code>, <code>no-new-privileges</code>, 1 CPU / 2 GiB / 512 PIDs. Persistent volumes: <code>/home/&lt;user&gt;</code>, <code>/anchors</code>, <code>/outgoing</code>.</div>
+      <div class="card cred"><b>Berth host control</b>: <code>MISE_HOST_CONTROL=shell</code><br><code>entrypoint.sh</code> starts <code>chell --daemon --host-control=shell --expose-host-control</code> inside the container.</div>
+    </div>
+  </div>
+
+  <div class="box ocibox">
+    <p class="boxhead"><b>PER-USER CONTAINER</b> (<code>mise-berth-&lt;user&gt;-&lt;key&gt;</code> from <code>mise-berth:latest</code>, 2-berth capacity on 8 GiB VM).</p>
+    <div class="stack">
+      <div class="card oci"><b>Container walls &amp; wires</b><br>Same <code>mise-berth:latest</code> image, volumes (<code>/home/&lt;user&gt;</code>, <code>/anchors</code>, <code>/outgoing</code>), and 1 CPU / 2 GiB policy. Private wire <code>mise-berth-net-&lt;user&gt;</code> + <code>cube-net</code> (<code>enable_icc=false</code>).</div>
+      <div class="card cred"><b>Berth host control</b>: <code>MISE_HOST_CONTROL=shell</code><br>Isolated from the <code>store</code> VM host, CUBE's database, and every other user's berth.</div>
+    </div>
+  </div>
+
+  <div class="layer"><b>What <code>!&lt;cmd&gt;</code> does</b><span>when typed in <code>ARGUS</code> or <code>chell</code></span></div>
+  <div class="card mise"><b>Door session</b>: <code>!ls</code> in browser is <b>refused</b>; in <code>chell --door</code> it relays back to the <i>attaching client's</i> local terminal.<br><b>Bespoke local dev</b>: direct <code>chell rudolph@ekanite... --daemon --host-control=shell,files,pipes</code> (or <code>PORTER_CHELL</code> wrapper) runs <code>!</code> on <code>pangea</code>.</div>
+  <div class="card linux"><b>Executes inside the user's <code>mise-berth</code> container</b><br>Full PTY for interactive tools (<code>!nvim</code>, <code>!ipython</code>, <code>!htop</code>) or streamed pipes (<code>!python3</code>, <code>!dcm2niix</code>) over <code>/anchors</code> and <code>/outgoing</code>; <b>never touches <code>titan</code>'s host OS</b>.</div>
+  <div class="card oci"><b>Executes inside the user's <code>mise-berth</code> container</b><br>Full Linux/Python imaging userland over anchored ChRIS data (<code>berth anchor</code> → edit/run → <code>berth close</code>); <b>never touches the <code>store</code> VM or CUBE container</b>.</div>
+
+  <div class="layer"><b>Target CUBE</b><span>where scientific truth lives</span></div>
+  <div class="card pacs"><b>BCH <code>ekanite</code> CUBE</b><br><code>http://ekanite.tch.harvard.edu:32223/api/v1/</code> (hospital LAN)</div>
+  <div class="card pacs"><b>BCH <code>ekanite</code> CUBE</b><br><code>http://ekanite.tch.harvard.edu:32223/api/v1/</code> (hospital LAN)</div>
+  <div class="card oci"><b>Public Spoke CUBE</b><br><code>https://cube.chrisproject.org/api/v1/</code> (co-hosted on <code>store</code> VM via <code>cube-net</code> gateway)</div>
+</div>
+
+<div class="legend">
+  <span><span class="sw mise"></span><code>ProcessHost</code> (<code>pangea</code> local child processes)</span>
+  <span><span class="sw linux"></span><code>LauncherHost</code> on hospital bastion (<code>titan</code> berths)</span>
+  <span><span class="sw oci"></span><code>LauncherHost</code> on cloud spoke (<code>store</code> VM berths)</span>
+  <span><span class="sw cred"></span><code>--host-control</code> boundary</span>
+</div>
+<p class="foot">Reconciling the stack figures with <code>berths.adoc</code>: in <code>ProcessHost</code> mode (<code>pangea</code>), every ChRIS login shares the operator's OS UID, so <code>sessionEnv.ts</code> strips <code>CALYPSO_HOST_CONTROL</code> to protect the host account. In <code>LauncherHost</code> mode (<code>titan</code> and <code>store</code>), each user's <code>calypso</code> runs inside their own rootless <code>mise-berth</code> container with <code>/anchors</code> and <code>/outgoing</code> mounted (replacing the earlier <code>/incoming</code> cohort mount), so <code>--host-control=shell</code> safely gives every user a full Linux development shell inside their berth.</p>
+</body>
+</html>

@@ -1,0 +1,68 @@
+\documentclass[$if(classoption)$$for(classoption)$$classoption$$sep$,$endfor$$else$conference$endif$]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>0.75\textheight 0.75\textheight\else\Gin@nat@height\fi}
+\makeatother
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+\providecommand{\pandocbounded}[1]{#1}
+\usepackage{booktabs}
+\usepackage{longtable}
+\newcounter{none}
+\usepackage{array}
+\usepackage{calc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{pmboxdraw}
+\usepackage{newunicodechar}
+\newunicodechar{◄}{\ensuremath{\blacktriangleleft}}
+\newunicodechar{►}{\ensuremath{\blacktriangleright}}
+\newunicodechar{▲}{\ensuremath{\blacktriangle}}
+\newunicodechar{▼}{\ensuremath{\blacktriangledown}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{≥}{\ensuremath{\ge}}
+\newunicodechar{±}{\ensuremath{\pm}}
+\newunicodechar{×}{\ensuremath{\times}}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{²}{\textsuperscript{2}}
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+\setlist{leftmargin=*}
+\setlength{\columnsep}{18pt}
+
+\title{$title$$if(subtitle)$\\[0.25em]\large $subtitle$$endif$}
+$if(author)$
+\author{$for(author)$$author$$sep$ \and $endfor$}
+$endif$
+$if(affiliation)$
+\date{$for(affiliation)$$affiliation$$sep$ \\ $endfor$\\$if(date)$$date$$else$\today$endif$}
+$else$
+$if(date)$
+\date{$date$}
+$else$
+\date{\today}
+$endif$
+$endif$
+
+\begin{document}
+
+\maketitle
+
+$body$
+
+$if(bibliography)$
+\bibliographystyle{IEEEtran}
+\bibliography{$for(bibliography)$$bibliography$$sep$,$endfor$}
+$endif$
+
+\end{document}

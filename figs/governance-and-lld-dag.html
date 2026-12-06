@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Predictive vs Generative Governance and the ChRIS LLD DAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f8f7f4;
+    --ink: #1f2228;
+    --muted: #6b6f78;
+    --rule: #c9c6bf;
+    --card: #ffffff;
+    --dark: #2b2f3a;
+    --dark-2: #3a3f4c;
+    --mise: #2a4ea8;
+    --mise-tint: #e9edf7;
+    --chris: #c9c6bf;
+    --chris-tint: #edecea;
+    --redhat: #d9281f;
+    --redhat-tint: #fbeae6;
+    --oci: #e8720c;
+    --oci-tint: #fdf0e4;
+    --pacs: #6b3fa0;
+    --pacs-tint: #efe8f7;
+    --linux: #2f7d3b;
+    --linux-tint: #e8f3ea;
+    --server-tint: #fbefe9;
+    --cred: #f1ead2;
+    --cred-edge: #c9a227;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.42; width: 1680px; padding: 36px 40px 30px; position: relative; }
+  code, .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.95em; }
+  h1 { font-size: 26px; font-weight: 700; margin: 0 0 8px; letter-spacing: -0.01em; max-width: 1120px; }
+  .lead { max-width: 1220px; color: #3e424b; margin: 0 0 22px; font-size: 13.5px; }
+  .refs { position: absolute; right: 40px; top: 44px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; }
+
+  .band-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
+  .band-title::after { content: ''; flex: 1; border-top: 1px solid var(--rule); }
+
+  .gov-grid { display: grid; grid-template-columns: 210px 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+  .colhead { font-weight: 700; font-size: 14.5px; padding-bottom: 4px; }
+  .colhead small { font-weight: 400; color: var(--muted); margin-left: 8px; font-size: 12px; }
+  .colhead.redhat { color: var(--redhat); }
+  .colhead.linux { color: var(--linux); }
+
+  .layer { padding-top: 6px; }
+  .layer b { display: block; font-size: 13.5px; }
+  .layer span { color: var(--muted); font-size: 12px; display: block; }
+
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 13px; position: relative; }
+  .card::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--chris); }
+  .card.mise::before { background: var(--mise); }
+  .card.redhat::before { background: var(--redhat); }
+  .card.oci::before { background: var(--oci); }
+  .card.pacs::before { background: var(--pacs); }
+  .card.linux::before { background: var(--linux); }
+  .card.cred { background: var(--cred); border-color: var(--cred-edge); }
+  .card.cred::before { background: var(--cred-edge); }
+  .card b { font-weight: 600; }
+  .card .dim { color: var(--muted); }
+
+  .box { border-radius: 10px; padding: 14px 16px; position: relative; }
+  .box.dagbox { background: var(--linux-tint); border: 1px solid #b8d9be; }
+  .box.pacsbox { background: var(--pacs-tint); border: 1px solid #d3c3ea; }
+  .box.gatebox { background: var(--cred); border: 2px solid var(--cred-edge); }
+
+  .dag-row { display: grid; grid-template-columns: 1fr 1fr 1.15fr 1.15fr 1.1fr 1fr 1.05fr; gap: 10px; align-items: stretch; }
+  .node-num { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: var(--mise); color: #fff; font-weight: 700; font-size: 11.5px; text-align: center; line-height: 20px; margin-right: 6px; }
+  .node-num.pacs { background: var(--pacs); }
+  .node-num.linux { background: var(--linux); }
+  .node-num.oci { background: var(--oci); }
+
+  .phi-banner { margin-top: 10px; display: grid; grid-template-columns: 2fr 5.45fr; gap: 10px; }
+  .phi-tag { border-radius: 6px; padding: 8px 12px; font-size: 12.5px; font-weight: 600; text-align: center; }
+  .phi-tag.has-phi { background: var(--pacs-tint); border: 1px solid #bda5e0; color: #4a2678; }
+  .phi-tag.no-phi { background: var(--linux-tint); border: 1px solid #95c99f; color: #1d5726; }
+
+  .legend { display: flex; gap: 22px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .legend .sw { display: inline-block; width: 20px; height: 13px; border: 1px solid var(--rule); border-radius: 3px; border-left-width: 4px; vertical-align: -2px; margin-right: 6px; background: #fff; }
+  .legend .sw.mise { border-left-color: var(--mise); }
+  .legend .sw.redhat { border-left-color: var(--redhat); }
+  .legend .sw.linux { border-left-color: var(--linux); }
+  .legend .sw.pacs { border-left-color: var(--pacs); }
+  .legend .sw.cred { border-left-color: var(--cred-edge); background: var(--cred); }
+  .foot { color: #3e424b; font-size: 12.5px; max-width: 1600px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Governance mismatch and the ChRIS LLD DAG: why predictive weights hold no PHI</h1>
+<div class="refs">Tsai &amp; Pienaar, Eur Radiol 2025/2026 (Fig. 1 &amp; Fig. 2) · ChRIS + mise companion</div>
+<p class="lead">Top: hospital AI governance rubrics evolved reactively for cloud generative LLMs and stall on local predictive imaging CNNs by asking category-confused questions ("is patient PHI memorized in the model weights?"). Bottom: opening Fig. 2 of Tsai et al. (2025) as a ChRIS directed acyclic graph (DAG) mechanically proves why that question is meaningless—Node 2 (<code>pl-med2img</code>) strips 100% of DICOM text metadata before Node 3 (<code>pl-lld_inference</code>) ever executes.</p>
+
+<div class="band-title">Part A · The "one-size-fits-all" AI governance trap: generative LLMs vs. predictive clinical imaging CNNs</div>
+<div class="gov-grid">
+  <div></div>
+  <div class="colhead redhat">What hospital AI governance assumes<small>Generative AI / Cloud LLM (ChatGPT, ambient scribes)</small></div>
+  <div class="colhead linux">What clinical radiology pipelines actually run<small>Predictive AI / Local ChRIS CNN (<code>pl-lld_inference</code>)</small></div>
+
+  <div class="layer"><b>Mathematical form</b><span>what the neural network computes</span></div>
+  <div class="card redhat"><b>Probabilistic inverse / autoregression</b>: <code>x ~ p_θ(x | z)</code><br>Samples token sequences from a distribution over billions of parameters; non-zero hallucination mass on every decoding step.</div>
+  <div class="card linux"><b>Deterministic forward pass</b>: <code>z = g_θ(x)</code><br>Fixed spatial convolution kernels (<code>~100 MB</code>) mapping a 2D pixel matrix to 6 landmark heatmaps; identical input yields the exact same coordinates every time.</div>
+
+  <div class="layer"><b>"Is PHI in the weights?"</b><span>memorization &amp; training data exposure</span></div>
+  <div class="card redhat"><b>Real risk on text</b>: trained on tokenized clinical notes and identifiers; prompt extraction can regurgitate memorized strings from <code>θ</code>.</div>
+  <div class="card linux"><b>Category error (0% text in model)</b>: 100% of DICOM header text metadata is discarded upstream. Weights <code>θ</code> encode only 3×3 bone-edge filters; no text vocabulary or decoder exists.</div>
+
+  <div class="layer"><b>Primary failure mode</b><span>what goes wrong in clinical practice</span></div>
+  <div class="card redhat"><b>Plausible fabrication &amp; procedural drift</b>: fluent false statements or invalid multi-step tool chains (<code>H_MCP &gt; 0</code>).</div>
+  <div class="card linux"><b>Out-of-distribution / corrupted input pixels</b>: non-scanogram or corrupted DICOM series arriving from PACS—solved by deterministic DAG QC gates (Node 1 &amp; Node 4), not prompt guardrails.</div>
+
+  <div class="layer"><b>Data residency &amp; egress</b><span>where patient data travels</span></div>
+  <div class="card redhat"><b>External vendor cloud API</b>: requires BAA, de-identification proxy, and egress audit.</div>
+  <div class="card linux"><b>100% on-premises inside the hospital firewall</b>: PACS → CUBE (<code>ekanite</code>) → <code>pfcon</code> → PACS. Zero external network egress.</div>
+</div>
+
+<div class="band-title">Part B · Fig. 2 of Tsai &amp; Pienaar (2025) opened: the 6-node ChRIS LLD DAG and its mechanical PHI boundary</div>
+<div class="dag-row">
+  <div class="card pacs">
+    <div><span class="node-num pacs">0</span><b>Hospital PACS</b></div>
+    <div class="dim" style="margin:4px 0">EOS scanograms (children ≤18y)</div>
+    <code>pfdcm</code> queries PACS continuously (<code>C-FIND</code> / <code>C-MOVE</code>); <code>oxidicom</code> receives the DICOM series inside the hospital firewall.
+  </div>
+
+  <div class="card mise">
+    <div><span class="node-num">1</span><b>Root &amp; QC Gate</b></div>
+    <div class="dim" style="margin:4px 0"><code>pl-pacsretrieve</code> / feed root</div>
+    Creates an immutable CUBE feed and verifies DICOM modality, study description, and pixel integrity before downstream compute.
+  </div>
+
+  <div class="box gatebox">
+    <div><span class="node-num oci">2</span><b>The PHI Airlock</b></div>
+    <div class="dim" style="margin:4px 0"><code>pl-med2img</code> · format conversion</div>
+    <b>100% of DICOM text tags (PatientName, MRN, DOB, Accession) are stripped here.</b> Emits only a raw 2D pixel array + scalar <code>mm/pixel</code> spacing.
+  </div>
+
+  <div class="card linux">
+    <div><span class="node-num linux">3</span><b>CNN Landmark Model</b></div>
+    <div class="dim" style="margin:4px 0"><code>pl-lld_inference</code> (Tsai 2021)</div>
+    Stateless Docker container receiving <b>pixels only</b>. Regresses 6 anatomical 2D heatmaps (bilateral femoral head, medial condyle, tibial plafond).
+  </div>
+
+  <div class="card linux">
+    <div><span class="node-num linux">4</span><b>Length &amp; Error Check</b></div>
+    <div class="dim" style="margin:4px 0"><code>pl-lld_chaser</code> / geometry</div>
+    Converts landmark coordinates × <code>mm/pixel</code> spacing into femur &amp; tibia lengths (cm). Post-processing sanity check excludes aberrant outputs (4/132 in clinical trial).
+  </div>
+
+  <div class="card mise">
+    <div><span class="node-num">5</span><b>Visual Callout Burn</b></div>
+    <div class="dim" style="margin:4px 0">annotation overlay container</div>
+    Renders landmark crosshairs, measurement lines, and the bilateral LLD table onto a Secondary Capture diagnostic image (Fig. 4 of Tsai et al.).
+  </div>
+
+  <div class="card pacs">
+    <div><span class="node-num pacs">6</span><b>PACS Push (&lt;5 min)</b></div>
+    <div class="dim" style="margin:4px 0"><code>pfdcm</code> DICOM <code>C-STORE</code></div>
+    <b>Shadow trial (N=84)</b>: routed to hidden PACS destination.<br><b>Clinical trial (N=114)</b>: displayed live to radiologists at interpretation (MAD 0.2–0.3 cm).
+  </div>
+</div>
+
+<div class="phi-banner">
+  <div class="phi-tag has-phi">◄ DICOM Header Zone (Nodes 0–1): PHI stays inside hospital PACS &amp; CUBE feed root</div>
+  <div class="phi-tag no-phi">Pure Pixel &amp; Coordinate Zone (Nodes 2–5): 100% DICOM text metadata stripped; CNN weights &amp; inference never see PHI ►</div>
+</div>
+
+<div class="legend">
+  <span><span class="sw redhat"></span>Generative AI assumption (governance friction)</span>
+  <span><span class="sw linux"></span>Deterministic predictive CNN (pixel-only zone)</span>
+  <span><span class="sw cred"></span>PHI stripping boundary (<code>pl-med2img</code>)</span>
+  <span><span class="sw mise"></span>ChRIS DAG orchestration node</span>
+  <span><span class="sw pacs"></span>Hospital PACS boundary (<code>pfdcm</code> / <code>oxidicom</code>)</span>
+</div>
+<p class="foot">Because ChRIS isolates every step as a separate container in a directed acyclic graph (DAG), de-identification at the model boundary is an inspectable structural property of the pipeline rather than a claim about black-box code: Node 2 strips all DICOM text tags before Node 3 runs, and switching from the prospective shadow trial to the live clinical trial required changing only Node 6's routing parameter while leaving the validated CNN container (Node 3) untouched.</p>
+</body>
+</html>
